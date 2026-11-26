@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Menu, X, UserPlus, GraduationCap, ChevronLeft, ShieldCheck } from 'lucide-react';
+import { WhatsAppIcon, WHATSAPP_DIRECT_URL } from '@/components/WhatsAppButton';
 
 const TOP_VISIBLE_OFFSET = 100;
 const SCROLLED_STYLE_OFFSET = 20;
@@ -290,6 +291,18 @@ export default function Navbar() {
                 <GraduationCap className="w-4 h-4 text-gold-300 flex-shrink-0 transition-transform duration-200 group-hover:scale-110" />
                 <span>التسجيل كطالبة</span>
               </Link>
+
+              {/* Desktop WhatsApp Contact Link */}
+              <a
+                href={WHATSAPP_DIRECT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="تواصل معنا عبر واتساب (+966545426105)"
+                aria-label="تواصل معنا عبر واتساب"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-50 text-[#25D366] hover:bg-[#25D366] hover:text-white border border-emerald-200/80 transition-all duration-200 shadow-sm hover:scale-105"
+              >
+                <WhatsAppIcon className="w-5 h-5" />
+              </a>
             </div>
 
             {/* Mobile & Compact Tablet Trigger */}
@@ -400,6 +413,21 @@ export default function Navbar() {
                 <UserPlus className="w-4 h-4 text-forest-600" />
                 <span>التسجيل كمعلمة أو مشرفة</span>
               </Link>
+
+              {/* Mobile WhatsApp Action Button */}
+              <a
+                href={WHATSAPP_DIRECT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileMenuOpen(false)}
+                className="btn-cinematic flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-xl font-bold text-xs shadow-md transition-all"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+                <span>تواصل معنا عبر واتساب</span>
+                <span className="font-mono text-[11px] opacity-90" dir="ltr">
+                  (+966 54 542 6105)
+                </span>
+              </a>
             </div>
           </div>
 

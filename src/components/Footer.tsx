@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Lock, Heart, Award, BookOpen } from 'lucide-react';
 import { Reveal } from '@/components/motion/MotionPrimitives';
+import { WhatsAppIcon, WHATSAPP_DIRECT_URL, WHATSAPP_FORMATTED_NUMBER } from '@/components/WhatsAppButton';
 
 export default function Footer() {
   return (
@@ -42,6 +43,26 @@ export default function Footer() {
             <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-forest-800/80 border border-gold-500/20 text-xs text-gold-300 w-fit">
               <BookOpen className="w-3.5 h-3.5" />
               <span>«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»</span>
+            </div>
+
+            {/* Direct WhatsApp Contact */}
+            <div className="mt-2">
+              <a
+                href={WHATSAPP_DIRECT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 border border-[#25D366]/30 text-emerald-300 hover:text-white transition-all group w-fit"
+              >
+                <div className="w-6 h-6 rounded-lg bg-[#25D366] text-white flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                  <WhatsAppIcon className="w-4 h-4" />
+                </div>
+                <div className="text-right">
+                  <span className="text-[11px] text-ivory-300 block">للتواصل المباشر عبر واتساب:</span>
+                  <span className="text-xs font-bold text-white font-mono tracking-wider" dir="ltr">
+                    {WHATSAPP_FORMATTED_NUMBER}
+                  </span>
+                </div>
+              </a>
             </div>
           </div>
 
@@ -122,6 +143,16 @@ export default function Footer() {
           </div>
 
           <div className="flex items-center gap-6">
+            <a
+              href={WHATSAPP_DIRECT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-forest-300 hover:text-emerald-400 transition-colors"
+            >
+              <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
+              <span dir="ltr">{WHATSAPP_FORMATTED_NUMBER}</span>
+            </a>
+
             <Link
               href="/admin/login"
               className="inline-flex items-center gap-1.5 text-forest-400 hover:text-gold-300 transition-colors"
