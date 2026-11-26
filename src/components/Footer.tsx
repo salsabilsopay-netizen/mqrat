@@ -1,11 +1,18 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { Lock, Heart, Award, BookOpen } from 'lucide-react';
 import { Reveal } from '@/components/motion/MotionPrimitives';
 import { WhatsAppIcon, WHATSAPP_DIRECT_URL, WHATSAPP_FORMATTED_NUMBER } from '@/components/WhatsAppButton';
 
 export default function Footer() {
+  const pathname = usePathname();
+  const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
+  if (isAdminRoute) return null;
+
   return (
     <footer className="bg-forest-900 text-ivory-100 pt-16 pb-12 border-t-4 border-gold-500 relative overflow-hidden">
       {/* Subtle background ornamentation with calm breath */}

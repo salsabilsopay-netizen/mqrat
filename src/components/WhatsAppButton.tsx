@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { MessageCircle, X } from 'lucide-react';
 
 export const WHATSAPP_PHONE_NUMBER = '966545426105';
@@ -27,7 +28,14 @@ export function WhatsAppIcon({ className = 'w-6 h-6' }: { className?: string }) 
  * Appears fixed at the bottom-left of every page for instant mobile & desktop communication.
  */
 export default function WhatsAppFloatingButton() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+
+  // Hide floating WhatsApp button on all admin dashboard routes
+  const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
+  if (isAdminRoute) {
+    return null;
+  }
 
   return (
     <div
