@@ -6,6 +6,7 @@ import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import { GraduationCap, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, MessageCircle, ShieldCheck, User, Phone, Mail, IdCard, Globe, MapPin, Calendar } from 'lucide-react';
 import { QuranSession } from '@/types';
+import { safeParseJsonResponse } from '@/lib/client-image-compressor';
 
 function StudentRegisterContent() {
   const searchParams = useSearchParams();
@@ -117,13 +118,13 @@ function StudentRegisterContent() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'فشل إرسال طلب التسجيل');
+      const parsed = await safeParseJsonResponse(res, 'فشل إرسال طلب التسجيل');
+      if (!parsed.ok || !parsed.data?.success) {
+        throw new Error(parsed.errorMessage || 'فشل إرسال طلب التسجيل');
       }
 
-      setApplicationId(data.application_id);
-      setWhatsappUrl(data.whatsapp_url);
+      setApplicationId(parsed.data.application_id);
+      setWhatsappUrl(parsed.data.whatsapp_url);
       setStage(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
 

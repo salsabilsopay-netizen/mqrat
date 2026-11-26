@@ -5,6 +5,7 @@ import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import { UserPlus, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, ShieldCheck, Upload, FileText, Info, Lock } from 'lucide-react';
 import { StaffRole } from '@/types';
+import { compressImageFile, formatArabicFileSize, safeParseJsonResponse } from '@/lib/client-image-compressor';
 
 export default function StaffRegisterPage() {
   const [role, setRole] = useState<StaffRole>('معلمة');
@@ -34,13 +35,14 @@ export default function StaffRegisterPage() {
 
   // Files
   const [signatureFile, setSignatureFile] = useState<File | null>(null);
-  const [certificatesFiles, setCertificatesFiles] = useState<FileList | null>(null);
+  const [certificatesFiles, setCertificatesFiles] = useState<File[]>([]);
 
   // Commitment
   const [commitmentAccepted, setCommitmentAccepted] = useState(false);
 
   // Submission
   const [submitting, setSubmitting] = useState(false);
+  const [submittingStatusText, setSubmittingStatusText] = useState('جارٍ إرسال الطلب...');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [applicationId, setApplicationId] = useState<string | null>(null);
 
@@ -63,9 +65,48 @@ export default function StaffRegisterPage() {
       return;
     }
 
+    if (certificatesFiles.length > 5) {
+      setErrorMessage('الحد الأقصى لعدد ملفات الشهادات المسموح بها هو 5 ملفات');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
+      // 1. Client-side compression for photos (prevents Vercel 4.5MB limit and HTTP 413)
+      setSubmittingStatusText('جارٍ معالجة وضغط الصور المرفقة...');
+
+      const compressedSig = await compressImageFile(signatureFile, {
+        maxWidthOrHeight: 1200,
+        quality: 0.8,
+      });
+
+      const compressedCerts = await Promise.all(
+        certificatesFiles.map((file) =>
+          compressImageFile(file, {
+            maxWidthOrHeight: 1800,
+            quality: 0.82,
+          })
+        )
+      );
+
+      // Pre-flight payload size check (Vercel payload limit is 4.5MB)
+      let totalUploadBytes = compressedSig.size;
+      for (const f of compressedCerts) {
+        totalUploadBytes += f.size;
+        if (f.size > 4.5 * 1024 * 1024) {
+          throw new Error(`حجم الملف (${f.name}) يتجاوز 4 ميجابايت. يرجى تقليل حجم الملف والمحاولة مجدداً.`);
+        }
+      }
+
+      if (totalUploadBytes > 4.2 * 1024 * 1024) {
+        throw new Error(
+          `إجمالي حجم المرفقات (${formatArabicFileSize(totalUploadBytes)}) يتجاوز الحد المسموح به (4.2 ميجابايت). يرجى تقليل حجم ملفات الـ PDF أو عدد المستندات والمحاولة مجدداً.`
+        );
+      }
+
+      setSubmittingStatusText('جارٍ رفع المستندات وإرسال الطلب...');
+
       const formData = new FormData();
       formData.append('role', role);
       formData.append('full_name', fullName);
@@ -88,10 +129,10 @@ export default function StaffRegisterPage() {
       formData.append('apartment_number', apartmentNumber);
       formData.append('email', email);
       if (xAccount) formData.append('x_account', xAccount);
-      formData.append('signature_file', signatureFile);
+      formData.append('signature_file', compressedSig);
       
-      for (let i = 0; i < certificatesFiles.length; i++) {
-        formData.append('certificates_files', certificatesFiles[i]);
+      for (let i = 0; i < compressedCerts.length; i++) {
+        formData.append('certificates_files', compressedCerts[i]);
       }
 
       formData.append('commitment_accepted', 'true');
@@ -101,12 +142,12 @@ export default function StaffRegisterPage() {
         body: formData,
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'فشل إرسال طلب التقديم');
+      const parsed = await safeParseJsonResponse(res, 'فشل إرسال طلب التقديم');
+      if (!parsed.ok || !parsed.data?.success) {
+        throw new Error(parsed.errorMessage || 'فشل إرسال طلب التقديم');
       }
 
-      setApplicationId(data.application_id);
+      setApplicationId(parsed.data.application_id);
       setStage(2);
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -582,8 +623,9 @@ export default function StaffRegisterPage() {
                         className="block w-full text-xs text-charcoal-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest-600 file:text-white hover:file:bg-forest-700 cursor-pointer"
                       />
                       {signatureFile && (
-                        <div className="mt-2 text-xs text-emerald-700 font-medium">
-                          ✓ تم تحديد ملف التوقيع: {signatureFile.name}
+                        <div className="mt-2 text-xs text-emerald-700 font-medium flex items-center justify-between">
+                          <span>✓ تم تحديد ملف التوقيع: {signatureFile.name}</span>
+                          <span className="text-charcoal-500 font-mono text-[11px]">({formatArabicFileSize(signatureFile.size)})</span>
                         </div>
                       )}
                     </div>
@@ -607,7 +649,7 @@ export default function StaffRegisterPage() {
                         accept="image/*,application/pdf"
                         onChange={(e) => {
                           if (e.target.files) {
-                            setCertificatesFiles(e.target.files);
+                            setCertificatesFiles(Array.from(e.target.files));
                           }
                         }}
                         className="block w-full text-xs text-charcoal-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest-600 file:text-white hover:file:bg-forest-700 cursor-pointer"
@@ -615,6 +657,7 @@ export default function StaffRegisterPage() {
                       {certificatesFiles && certificatesFiles.length > 0 && (
                         <div className="mt-2 text-xs text-emerald-700 font-medium">
                           ✓ تم تحديد {certificatesFiles.length} ملف للشهادات
+                          {' '}<span className="text-charcoal-500 font-mono text-[11px]">(إجمالي الحجم: {formatArabicFileSize(certificatesFiles.reduce((acc, f) => acc + f.size, 0))})</span>
                         </div>
                       )}
                     </div>
@@ -666,7 +709,7 @@ export default function StaffRegisterPage() {
                   disabled={submitting || !commitmentAccepted}
                   className="btn-cinematic inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white font-bold text-sm shadow-md disabled:opacity-50 group"
                 >
-                  <span>{submitting ? 'جارٍ رفع المستندات وإرسال الطلب...' : 'إرسال الطلب'}</span>
+                  <span>{submitting ? submittingStatusText : 'إرسال الطلب'}</span>
                   <ArrowLeft className="w-4 h-4 text-gold-300 transition-transform duration-200 group-hover:-translate-x-1" />
                 </button>
               </div>
