@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS public.sessions (
   name TEXT NOT NULL,
   teacher_name TEXT NOT NULL,
   platform TEXT NOT NULL CHECK (platform IN ('Zoom', 'Google Meet')),
+  circle_type TEXT,
+  recitation_method TEXT,
   days_count TEXT NOT NULL,
   time_slot TEXT NOT NULL,
   days_schedule TEXT NOT NULL,
@@ -110,6 +112,8 @@ CREATE TABLE IF NOT EXISTS public.sessions (
 
 -- Idempotent column addition for existing databases
 ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS max_students INTEGER DEFAULT NULL;
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS circle_type TEXT;
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS recitation_method TEXT;
 
 ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 

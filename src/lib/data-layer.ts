@@ -9,6 +9,15 @@ import {
 } from '@/types';
 import * as sqliteDb from './db';
 import { createSupabaseServiceClient } from './supabase/server';
+import {
+  GENERAL_SESSION_ID,
+  decodeSessionMetadataFromDaysCount,
+  encodeSessionMetadataInDaysCount,
+  hydrateSessionMetadata,
+  resolveDbPlatform,
+  sortSessionsAvailableFirst,
+  stripSessionMetadata,
+} from './session-metadata';
 
 export type DataSourceType = 'sqlite' | 'supabase';
 
@@ -42,6 +51,18 @@ function extractRegisteredCount(row: Record<string, unknown>): number {
   return 0;
 }
 
+function isMissingSessionColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = error.message || '';
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    msg.includes('max_students') ||
+    msg.includes('circle_type') ||
+    msg.includes('recitation_method')
+  );
+}
+
 export async function fetchPublicSessions(): Promise<QuranSession[]> {
   if (getDataSource() === 'sqlite') {
     return sqliteDb.getPublicSessions();
@@ -52,13 +73,15 @@ export async function fetchPublicSessions(): Promise<QuranSession[]> {
 
   const firstAttempt = await supabase
     .from('sessions')
-    .select('id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, max_students, created_at, student_applications(count)')
+    .select('id, name, teacher_name, platform, circle_type, recitation_method, days_count, time_slot, days_schedule, status, max_students, created_at, student_applications(count)')
+    .neq('id', GENERAL_SESSION_ID)
     .order('created_at', { ascending: true });
 
-  if (firstAttempt.error && (firstAttempt.error.code === '42703' || firstAttempt.error.message.includes('max_students'))) {
+  if (firstAttempt.error && isMissingSessionColumnError(firstAttempt.error)) {
     const fallback = await supabase
       .from('sessions')
       .select('id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, created_at, student_applications(count)')
+      .neq('id', GENERAL_SESSION_ID)
       .order('created_at', { ascending: true });
 
     if (fallback.error) throw new Error(fallback.error.message);
@@ -69,13 +92,15 @@ export async function fetchPublicSessions(): Promise<QuranSession[]> {
     rows = (firstAttempt.data || []) as unknown as Record<string, unknown>[];
   }
 
-  return rows.map((row) => {
+  const mapped = rows.map((row) => {
     const { student_applications: _omit, ...rest } = row;
-    return {
+    return hydrateSessionMetadata({
       ...(rest as unknown as QuranSession),
       registered_students_count: extractRegisteredCount(row),
-    };
+    });
   });
+
+  return sortSessionsAvailableFirst(mapped);
 }
 
 export async function fetchAllSessionsAdmin(): Promise<QuranSession[]> {
@@ -89,12 +114,14 @@ export async function fetchAllSessionsAdmin(): Promise<QuranSession[]> {
   const firstAttempt = await supabase
     .from('sessions')
     .select('*, session_links(whatsapp_url), student_applications(count)')
+    .neq('id', GENERAL_SESSION_ID)
     .order('created_at', { ascending: true });
 
-  if (firstAttempt.error && (firstAttempt.error.code === '42703' || firstAttempt.error.message.includes('max_students'))) {
+  if (firstAttempt.error && isMissingSessionColumnError(firstAttempt.error)) {
     const fallback = await supabase
       .from('sessions')
       .select('id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, created_at, session_links(whatsapp_url), student_applications(count)')
+      .neq('id', GENERAL_SESSION_ID)
       .order('created_at', { ascending: true });
 
     if (fallback.error) throw new Error(fallback.error.message);
@@ -105,19 +132,21 @@ export async function fetchAllSessionsAdmin(): Promise<QuranSession[]> {
     rows = (firstAttempt.data || []) as unknown as Record<string, unknown>[];
   }
 
-  return rows.map((row) => {
+  const mapped = rows.map((row) => {
     const linksRel = row.session_links as { whatsapp_url?: string } | { whatsapp_url?: string }[] | null;
     const whatsappUrl = Array.isArray(linksRel)
       ? linksRel[0]?.whatsapp_url || ''
       : linksRel?.whatsapp_url || '';
 
     const { session_links: _omitLinks, student_applications: _omitStudents, ...rest } = row;
-    return {
+    return hydrateSessionMetadata({
       ...(rest as unknown as QuranSession),
       whatsapp_url: whatsappUrl,
       registered_students_count: extractRegisteredCount(row),
-    };
+    });
   });
+
+  return sortSessionsAvailableFirst(mapped);
 }
 
 export async function createSessionRecord(
@@ -128,20 +157,42 @@ export async function createSessionRecord(
   }
 
   const supabase = createSupabaseServiceClient();
-  const { whatsapp_url, ...publicFields } = session;
+  const { whatsapp_url, circle_type, recitation_method, days_count, ...rest } = session;
+  const cleanDaysCount = stripSessionMetadata(days_count || '4 أيام');
+  const dbPlatform = resolveDbPlatform(recitation_method, rest.platform);
+
+  const fullPayload = {
+    ...rest,
+    platform: dbPlatform,
+    days_count: cleanDaysCount,
+    circle_type: circle_type?.trim() || null,
+    recitation_method: recitation_method?.trim() || null,
+  };
 
   let created: Record<string, unknown> | null = null;
   const firstRes = await supabase
     .from('sessions')
-    .insert(publicFields)
-    .select('id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, max_students, created_at')
+    .insert(fullPayload)
+    .select('id, name, teacher_name, platform, circle_type, recitation_method, days_count, time_slot, days_schedule, status, max_students, created_at')
     .single();
 
-  if (firstRes.error && (firstRes.error.code === '42703' || firstRes.error.message.includes('max_students'))) {
-    const { max_students: _omitMax, ...fieldsWithoutMax } = publicFields;
+  if (firstRes.error && isMissingSessionColumnError(firstRes.error)) {
+    const encodedDays = encodeSessionMetadataInDaysCount(cleanDaysCount, {
+      circle_type,
+      recitation_method,
+    });
+    const fallbackPayload = {
+      name: rest.name,
+      teacher_name: rest.teacher_name,
+      platform: dbPlatform,
+      days_count: encodedDays,
+      time_slot: rest.time_slot,
+      days_schedule: rest.days_schedule,
+      status: rest.status,
+    };
     const fallbackRes = await supabase
       .from('sessions')
-      .insert(fieldsWithoutMax)
+      .insert(fallbackPayload)
       .select('id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, created_at')
       .single();
 
@@ -167,10 +218,10 @@ export async function createSessionRecord(
     }
   }
 
-  return {
+  return hydrateSessionMetadata({
     ...(created as unknown as QuranSession),
     whatsapp_url: whatsapp_url || '',
-  };
+  });
 }
 
 export async function updateSessionRecord(
@@ -182,7 +233,31 @@ export async function updateSessionRecord(
   }
 
   const supabase = createSupabaseServiceClient();
-  const { whatsapp_url, id: _omitId, created_at: _omitCreated, registered_students_count: _omitCount, ...publicUpdates } = updates;
+  const {
+    whatsapp_url,
+    id: _omitId,
+    created_at: _omitCreated,
+    registered_students_count: _omitCount,
+    circle_type,
+    recitation_method,
+    days_count,
+    platform,
+    ...restUpdates
+  } = updates;
+
+  const publicUpdates: Record<string, unknown> = { ...restUpdates };
+  if (days_count !== undefined) {
+    publicUpdates.days_count = stripSessionMetadata(days_count);
+  }
+  if (platform !== undefined || recitation_method !== undefined) {
+    publicUpdates.platform = resolveDbPlatform(recitation_method, platform);
+  }
+  if (circle_type !== undefined) {
+    publicUpdates.circle_type = circle_type?.trim() || null;
+  }
+  if (recitation_method !== undefined) {
+    publicUpdates.recitation_method = recitation_method?.trim() || null;
+  }
 
   if (Object.keys(publicUpdates).length > 0) {
     const firstRes = await supabase
@@ -192,11 +267,35 @@ export async function updateSessionRecord(
       .select('id')
       .maybeSingle();
 
-    if (firstRes.error && (firstRes.error.code === '42703' || firstRes.error.message.includes('max_students'))) {
-      const { max_students: _omitMax, ...updatesWithoutMax } = publicUpdates;
+    if (firstRes.error && isMissingSessionColumnError(firstRes.error)) {
+      const {
+        max_students: _omitMax,
+        circle_type: _omitCircleType,
+        recitation_method: _omitMethod,
+        ...updatesWithoutOptional
+      } = publicUpdates;
+
+      if (circle_type !== undefined || recitation_method !== undefined || days_count !== undefined) {
+        const { data: curRow } = await supabase
+          .from('sessions')
+          .select('days_count')
+          .eq('id', id)
+          .maybeSingle();
+        const decodedExisting = decodeSessionMetadataFromDaysCount(
+          (curRow?.days_count as string) || '4 أيام'
+        );
+        const baseDays = typeof publicUpdates.days_count === 'string'
+          ? publicUpdates.days_count
+          : decodedExisting.days_count || '4 أيام';
+        updatesWithoutOptional.days_count = encodeSessionMetadataInDaysCount(baseDays, {
+          circle_type: circle_type !== undefined ? circle_type : decodedExisting.circle_type,
+          recitation_method: recitation_method !== undefined ? recitation_method : decodedExisting.recitation_method,
+        });
+      }
+
       const fallbackRes = await supabase
         .from('sessions')
-        .update(updatesWithoutMax)
+        .update(updatesWithoutOptional)
         .eq('id', id)
         .select('id')
         .maybeSingle();
@@ -244,7 +343,8 @@ export async function deleteSessionRecord(id: string): Promise<boolean> {
 // ==============================================================================
 
 export async function submitStudentRegistration(data: {
-  session_id: string;
+  registration_type?: 'session' | 'general';
+  session_id?: string;
   full_name: string;
   phone: string;
   email?: string;
@@ -257,17 +357,76 @@ export async function submitStudentRegistration(data: {
   is_child: boolean;
   commitment_accepted: boolean;
 }): Promise<{ success: boolean; id: string; whatsapp_url?: string }> {
+  const isGeneral = data.registration_type === 'general' || !data.session_id || data.session_id === GENERAL_SESSION_ID;
+
   if (getDataSource() === 'sqlite') {
-    return sqliteDb.createStudentApplication(data);
+    return sqliteDb.createStudentApplication({
+      ...data,
+      registration_type: isGeneral ? 'general' : 'session',
+      session_id: isGeneral ? GENERAL_SESSION_ID : String(data.session_id),
+    });
   }
 
   const supabase = createSupabaseServiceClient();
+
+  if (isGeneral) {
+    // Ensure hidden system anchor session exists for FK satisfaction without exposing it in circles
+    const { error: upsertErr } = await supabase.from('sessions').upsert(
+      {
+        id: GENERAL_SESSION_ID,
+        name: 'التسجيل العام بالمقرأة',
+        teacher_name: 'الإدارة العامة',
+        platform: 'Zoom',
+        days_count: 'تسجيل عام',
+        time_slot: 'مفتوح',
+        days_schedule: 'عام',
+        status: 'غير متاح',
+      },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
+    if (upsertErr) {
+      throw new Error(upsertErr.message);
+    }
+
+    const { data: created, error: insertErr } = await supabase
+      .from('student_applications')
+      .insert({
+        session_id: GENERAL_SESSION_ID,
+        full_name: data.full_name,
+        phone: data.phone,
+        email: data.email || null,
+        id_type: data.id_type,
+        id_number: data.id_number,
+        nationality: data.nationality,
+        gender: 'أنثى',
+        residence_country: data.residence_country,
+        residence_city: data.residence_city,
+        birth_date: data.birth_date,
+        is_child: data.is_child,
+        commitment_accepted: data.commitment_accepted,
+        status: 'approved',
+      })
+      .select('id')
+      .single();
+
+    if (insertErr || !created) {
+      throw new Error(insertErr?.message || 'فشل حفظ التسجيل العام');
+    }
+
+    return {
+      success: true,
+      id: created.id,
+      whatsapp_url: undefined,
+    };
+  }
+
+  const targetSessionId = String(data.session_id);
 
   // Validate session existence, status, and max capacity
   const { data: sessRow } = await supabase
     .from('sessions')
     .select('id, status')
-    .eq('id', data.session_id)
+    .eq('id', targetSessionId)
     .maybeSingle();
 
   if (sessRow && sessRow.status !== 'متاح') {
@@ -279,14 +438,14 @@ export async function submitStudentRegistration(data: {
     const { data: sessCap } = await supabase
       .from('sessions')
       .select('max_students')
-      .eq('id', data.session_id)
+      .eq('id', targetSessionId)
       .maybeSingle();
 
     if (sessCap && typeof sessCap.max_students === 'number' && sessCap.max_students > 0) {
       const { count } = await supabase
         .from('student_applications')
         .select('id', { count: 'exact', head: true })
-        .eq('session_id', data.session_id)
+        .eq('session_id', targetSessionId)
         .in('status', ['pending', 'approved']);
 
       if (typeof count === 'number' && count >= sessCap.max_students) {
@@ -301,7 +460,7 @@ export async function submitStudentRegistration(data: {
   }
 
   const { data: rpcResult, error } = await supabase.rpc('register_student_and_get_link', {
-    p_session_id: data.session_id,
+    p_session_id: targetSessionId,
     p_full_name: data.full_name,
     p_phone: data.phone,
     p_email: data.email || null,
@@ -700,8 +859,8 @@ export async function fetchAdminDashboardStatistics(): Promise<StatisticsData> {
     supabase.from('student_applications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('staff_applications').select('*', { count: 'exact', head: true }),
     supabase.from('staff_applications').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-    supabase.from('sessions').select('*', { count: 'exact', head: true }),
-    supabase.from('sessions').select('*', { count: 'exact', head: true }).eq('status', 'متاح'),
+    supabase.from('sessions').select('*', { count: 'exact', head: true }).neq('id', GENERAL_SESSION_ID),
+    supabase.from('sessions').select('*', { count: 'exact', head: true }).neq('id', GENERAL_SESSION_ID).eq('status', 'متاح'),
   ]);
 
   return {

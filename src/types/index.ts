@@ -7,6 +7,8 @@ export interface QuranSession {
   name: string;
   teacher_name: string;
   platform: PlatformType;
+  circle_type?: string;
+  recitation_method?: string;
   days_count: string;
   time_slot: string;
   days_schedule: string;
@@ -16,6 +18,8 @@ export interface QuranSession {
   registered_students_count?: number;
   created_at: string;
 }
+
+export type StudentRegistrationType = 'session' | 'general';
 
 export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
 

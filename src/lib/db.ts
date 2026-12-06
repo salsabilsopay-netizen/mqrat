@@ -4,6 +4,13 @@ import fs from 'fs';
 import crypto from 'node:crypto';
 import { QuranSession, StudentApplication, StaffApplication, Testimonial, StatisticsData } from '@/types';
 import { hashPassword, verifyPassword } from './password';
+import {
+  GENERAL_SESSION_ID,
+  hydrateSessionMetadata,
+  resolveDbPlatform,
+  sortSessionsAvailableFirst,
+  stripSessionMetadata,
+} from './session-metadata';
 
 const DB_PATH = process.env.MAQRAAT_DB_PATH
   ? path.resolve(process.env.MAQRAAT_DB_PATH)
@@ -45,6 +52,8 @@ function initSchema(db: DatabaseSync) {
       name TEXT NOT NULL,
       teacher_name TEXT NOT NULL,
       platform TEXT NOT NULL,
+      circle_type TEXT,
+      recitation_method TEXT,
       days_count TEXT NOT NULL,
       time_slot TEXT NOT NULL,
       days_schedule TEXT NOT NULL,
@@ -163,11 +172,17 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires ON admin_sessions(expires_at);
   `);
 
-  // Migrate existing sessions table to have max_students column if missing
-  try {
-    db.exec('ALTER TABLE sessions ADD COLUMN max_students INTEGER DEFAULT NULL;');
-  } catch {
-    // Column already exists
+  // Migrate existing sessions table to have max_students, circle_type, recitation_method columns if missing
+  for (const colDef of [
+    'max_students INTEGER DEFAULT NULL',
+    'circle_type TEXT',
+    'recitation_method TEXT',
+  ]) {
+    try {
+      db.exec(`ALTER TABLE sessions ADD COLUMN ${colDef};`);
+    } catch {
+      // Column already exists
+    }
   }
 
   // Transparently migrate any legacy plaintext admin passwords to salted scrypt hashes
@@ -194,22 +209,26 @@ function initSchema(db: DatabaseSync) {
 // Data access operations
 export function getPublicSessions(): QuranSession[] {
   const db = getDb();
-  return db.prepare(`
-    SELECT s.id, s.name, s.teacher_name, s.platform, s.days_count, s.time_slot, s.days_schedule, s.status, s.max_students, s.created_at,
+  const rows = db.prepare(`
+    SELECT s.id, s.name, s.teacher_name, s.platform, s.circle_type, s.recitation_method, s.days_count, s.time_slot, s.days_schedule, s.status, s.max_students, s.created_at,
       (SELECT COUNT(*) FROM student_applications sa WHERE sa.session_id = s.id AND sa.status IN ('pending', 'approved')) AS registered_students_count
     FROM sessions s
+    WHERE s.id != ?
     ORDER BY s.created_at ASC
-  `).all() as unknown as QuranSession[];
+  `).all(GENERAL_SESSION_ID) as unknown as QuranSession[];
+  return sortSessionsAvailableFirst(rows.map((r) => hydrateSessionMetadata(r)));
 }
 
 export function getAllSessions(): QuranSession[] {
   const db = getDb();
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT s.*,
       (SELECT COUNT(*) FROM student_applications sa WHERE sa.session_id = s.id AND sa.status IN ('pending', 'approved')) AS registered_students_count
     FROM sessions s
+    WHERE s.id != ?
     ORDER BY s.created_at ASC
-  `).all() as unknown as QuranSession[];
+  `).all(GENERAL_SESSION_ID) as unknown as QuranSession[];
+  return sortSessionsAvailableFirst(rows.map((r) => hydrateSessionMetadata(r)));
 }
 
 export function getSessionById(id: string): QuranSession | null {
@@ -220,22 +239,26 @@ export function getSessionById(id: string): QuranSession | null {
     FROM sessions s
     WHERE s.id = ?
   `).get(id);
-  return (session as unknown as QuranSession) || null;
+  return session ? hydrateSessionMetadata(session as unknown as QuranSession) : null;
 }
 
 export function createSession(session: Omit<QuranSession, 'id' | 'created_at'>): QuranSession {
   const db = getDb();
   const id = generateSafeId('sess');
   const now = new Date().toISOString();
+  const cleanDays = stripSessionMetadata(session.days_count || '4 أيام');
+  const dbPlatform = resolveDbPlatform(session.recitation_method, session.platform);
   db.prepare(`
-    INSERT INTO sessions (id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, whatsapp_url, max_students, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sessions (id, name, teacher_name, platform, circle_type, recitation_method, days_count, time_slot, days_schedule, status, whatsapp_url, max_students, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     session.name,
     session.teacher_name,
-    session.platform,
-    session.days_count,
+    dbPlatform,
+    session.circle_type?.trim() || null,
+    session.recitation_method?.trim() || null,
+    cleanDays,
     session.time_slot,
     session.days_schedule,
     session.status,
@@ -244,7 +267,13 @@ export function createSession(session: Omit<QuranSession, 'id' | 'created_at'>):
     now
   );
 
-  return { id, ...session, created_at: now };
+  return {
+    id,
+    ...session,
+    platform: dbPlatform,
+    days_count: cleanDays,
+    created_at: now,
+  };
 }
 
 export function updateSession(id: string, updates: Partial<QuranSession>): boolean {
@@ -253,15 +282,19 @@ export function updateSession(id: string, updates: Partial<QuranSession>): boole
   if (!existing) return false;
 
   const merged = { ...existing, ...updates };
+  const cleanDays = stripSessionMetadata(merged.days_count || '4 أيام');
+  const dbPlatform = resolveDbPlatform(merged.recitation_method, merged.platform);
   db.prepare(`
     UPDATE sessions
-    SET name = ?, teacher_name = ?, platform = ?, days_count = ?, time_slot = ?, days_schedule = ?, status = ?, whatsapp_url = ?, max_students = ?
+    SET name = ?, teacher_name = ?, platform = ?, circle_type = ?, recitation_method = ?, days_count = ?, time_slot = ?, days_schedule = ?, status = ?, whatsapp_url = ?, max_students = ?
     WHERE id = ?
   `).run(
     merged.name,
     merged.teacher_name,
-    merged.platform,
-    merged.days_count,
+    dbPlatform,
+    merged.circle_type?.trim() || null,
+    merged.recitation_method?.trim() || null,
+    cleanDays,
     merged.time_slot,
     merged.days_schedule,
     merged.status,
@@ -281,6 +314,7 @@ export function deleteSession(id: string): boolean {
 
 // Student Applications
 export function createStudentApplication(data: {
+  registration_type?: 'session' | 'general';
   session_id: string;
   full_name: string;
   phone: string;
@@ -297,6 +331,43 @@ export function createStudentApplication(data: {
   const db = getDb();
   const id = generateSafeId('stu');
   const now = new Date().toISOString();
+  const isGeneral = data.registration_type === 'general' || data.session_id === GENERAL_SESSION_ID;
+
+  if (isGeneral) {
+    db.prepare(`
+      INSERT OR IGNORE INTO sessions (id, name, teacher_name, platform, days_count, time_slot, days_schedule, status, whatsapp_url, created_at)
+      VALUES (?, 'التسجيل العام بالمقرأة', 'الإدارة العامة', 'Zoom', 'تسجيل عام', 'مفتوح', 'عام', 'غير متاح', '', ?)
+    `).run(GENERAL_SESSION_ID, now);
+
+    db.prepare(`
+      INSERT INTO student_applications (
+        id, session_id, full_name, phone, email, id_type, id_number,
+        nationality, gender, residence_country, residence_city,
+        birth_date, is_child, commitment_accepted, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'أنثى', ?, ?, ?, ?, ?, 'approved', ?)
+    `).run(
+      id,
+      GENERAL_SESSION_ID,
+      data.full_name,
+      data.phone,
+      data.email || null,
+      data.id_type,
+      data.id_number,
+      data.nationality,
+      data.residence_country,
+      data.residence_city,
+      data.birth_date,
+      data.is_child ? 1 : 0,
+      data.commitment_accepted ? 1 : 0,
+      now
+    );
+
+    return {
+      success: true,
+      id,
+      whatsapp_url: undefined,
+    };
+  }
 
   // Look up session to ensure it exists and get WhatsApp URL
   const session = getSessionById(data.session_id);
@@ -575,8 +646,8 @@ export function getAdminDashboardStats(): StatisticsData {
   const totalStaffApps = (db.prepare('SELECT COUNT(*) as count FROM staff_applications').get() as { count: number }).count;
   const pendingStaffApps = (db.prepare("SELECT COUNT(*) as count FROM staff_applications WHERE status = 'pending'").get() as { count: number }).count;
 
-  const totalSessions = (db.prepare('SELECT COUNT(*) as count FROM sessions').get() as { count: number }).count;
-  const activeSessions = (db.prepare("SELECT COUNT(*) as count FROM sessions WHERE status = 'متاح'").get() as { count: number }).count;
+  const totalSessions = (db.prepare('SELECT COUNT(*) as count FROM sessions WHERE id != ?').get(GENERAL_SESSION_ID) as { count: number }).count;
+  const activeSessions = (db.prepare("SELECT COUNT(*) as count FROM sessions WHERE id != ? AND status = 'متاح'").get(GENERAL_SESSION_ID) as { count: number }).count;
 
   return {
     ...publicStats,

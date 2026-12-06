@@ -15,8 +15,20 @@ import {
   MessageCircle,
   CheckCircle,
   AlertCircle,
+  BookOpen,
 } from 'lucide-react';
 import { QuranSession, PlatformType, SessionStatus } from '@/types';
+import { resolveDbPlatform } from '@/lib/session-metadata';
+
+const CIRCLE_TYPE_SUGGESTIONS = ['حفظ', 'تلاوة', 'تجويد', 'تفسير', 'مراجعة وتثبيت'];
+const RECITATION_METHOD_SUGGESTIONS = [
+  'Zoom',
+  'Google Meet',
+  'تسجيلات صوتية + تسميع حر',
+  'تسجيلات صوتية',
+  'تسميع حر',
+  'تسميع مباشر',
+];
 
 export default function AdminSessionsPage() {
   const [sessions, setSessions] = useState<QuranSession[]>([]);
@@ -30,6 +42,8 @@ export default function AdminSessionsPage() {
   const [name, setName] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [platform, setPlatform] = useState<PlatformType>('Zoom');
+  const [circleType, setCircleType] = useState('');
+  const [recitationMethod, setRecitationMethod] = useState('Zoom');
   const [daysCount, setDaysCount] = useState('4 أيام');
   const [timeSlot, setTimeSlot] = useState('');
   const [daysSchedule, setDaysSchedule] = useState('الجمعة - السبت');
@@ -59,9 +73,11 @@ export default function AdminSessionsPage() {
     setName('مقرأة الهدى - حلقة ');
     setTeacherName('');
     setPlatform('Zoom');
+    setCircleType('حفظ');
+    setRecitationMethod('Zoom');
     setDaysCount('4 أيام');
     setTimeSlot('05:00 - 06:00 مساءً');
-    setDaysSchedule('الجمعة - السبت');
+    setDaysSchedule('الأحد إلى الأربعاء');
     setStatus('متاح');
     setWhatsappUrl('');
     setMaxStudents('15');
@@ -74,6 +90,8 @@ export default function AdminSessionsPage() {
     setName(s.name);
     setTeacherName(s.teacher_name);
     setPlatform(s.platform);
+    setCircleType(s.circle_type || '');
+    setRecitationMethod(s.recitation_method || s.platform || 'Zoom');
     setDaysCount(s.days_count);
     setTimeSlot(s.time_slot);
     setDaysSchedule(s.days_schedule);
@@ -91,11 +109,14 @@ export default function AdminSessionsPage() {
 
     try {
       const parsedMaxStudents = maxStudents.trim() !== '' ? parseInt(maxStudents.trim(), 10) : null;
+      const cleanMethod = recitationMethod.trim() || platform;
       const payload = {
         name,
         teacher_name: teacherName,
-        platform,
-        days_count: daysCount,
+        platform: resolveDbPlatform(cleanMethod, platform),
+        circle_type: circleType.trim(),
+        recitation_method: cleanMethod,
+        days_count: daysCount.trim() || '4 أيام',
         time_slot: timeSlot,
         days_schedule: daysSchedule,
         status,
@@ -195,11 +216,19 @@ export default function AdminSessionsPage() {
               className="bg-white rounded-2xl border border-forest-100 p-6 shadow-subtle hover:shadow-card transition-all flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-forest-50 text-forest-700 border border-forest-100">
-                    <Video className="w-3 h-3 text-forest-600" />
-                    <span>{s.platform}</span>
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-forest-50 text-forest-700 border border-forest-100">
+                      <Video className="w-3 h-3 text-forest-600" />
+                      <span>{s.recitation_method || s.platform}</span>
+                    </span>
+                    {s.circle_type && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-gold-50 text-gold-800 border border-gold-200">
+                        <BookOpen className="w-3 h-3 text-gold-600" />
+                        <span>{s.circle_type}</span>
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5">
                     {s.max_students && (s.registered_students_count ?? 0) >= s.max_students && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -348,29 +377,90 @@ export default function AdminSessionsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
-                  <label className="block font-bold text-charcoal-700 mb-1">المنصة المعتمدة</label>
-                  <select
-                    value={platform}
-                    onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40 font-medium"
-                  >
-                    <option value="Zoom">Zoom</option>
-                    <option value="Google Meet">Google Meet</option>
-                  </select>
+                  <label className="block font-bold text-charcoal-700 mb-1">
+                    نوع الحلقة (حفظ، تلاوة، تجويد، تفسير، أو كتابة أي نوع)
+                  </label>
+                  <input
+                    type="text"
+                    value={circleType}
+                    onChange={(e) => setCircleType(e.target.value)}
+                    placeholder="اكتبي نوع الحلقة هنا أو اختاري من الخيارات أدناه..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {CIRCLE_TYPE_SUGGESTIONS.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setCircleType(opt)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors border ${
+                          circleType === opt
+                            ? 'bg-forest-600 text-white border-forest-600'
+                            : 'bg-ivory-50 text-charcoal-700 border-forest-100 hover:bg-forest-50'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-charcoal-700 mb-1">حالة التسجيل</label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as SessionStatus)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40 font-medium"
-                  >
-                    <option value="متاح">متاح التسجيل</option>
-                    <option value="غير متاح">غير متاح</option>
-                  </select>
+                  <label className="block font-bold text-charcoal-700 mb-1">
+                    طريقة التسميع / الوسيلة (يمكنكِ كتابة أي طريقة جديدة مباشرة)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recitationMethod}
+                    onChange={(e) => setRecitationMethod(e.target.value)}
+                    placeholder="مثال: تسجيلات صوتية + تسميع حر، أو Zoom، أو Google Meet..."
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {RECITATION_METHOD_SUGGESTIONS.map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setRecitationMethod(method)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors border ${
+                          recitationMethod === method
+                            ? 'bg-forest-600 text-white border-forest-600'
+                            : 'bg-ivory-50 text-charcoal-700 border-forest-100 hover:bg-forest-50'
+                        }`}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-charcoal-700 mb-1">عدد أيام الحلقة</label>
+                    <input
+                      type="text"
+                      required
+                      value={daysCount}
+                      onChange={(e) => setDaysCount(e.target.value)}
+                      placeholder="مثال: 4 أيام"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-charcoal-700 mb-1">حالة التسجيل</label>
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as SessionStatus)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-xs outline-none bg-ivory-50/40 font-medium"
+                    >
+                      <option value="متاح">متاح التسجيل</option>
+                      <option value="غير متاح">غير متاح</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 

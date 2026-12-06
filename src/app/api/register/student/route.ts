@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     const {
+      registration_type,
       session_id,
       full_name,
       phone,
@@ -48,8 +49,10 @@ export async function POST(request: NextRequest) {
       commitment_accepted,
     } = body;
 
+    const isGeneral = registration_type === 'general' || !session_id;
+
     if (
-      !session_id ||
+      (!isGeneral && !session_id) ||
       !full_name ||
       !phone ||
       !id_type ||
@@ -90,7 +93,8 @@ export async function POST(request: NextRequest) {
     const is_child = calculateIsChild(String(birth_date));
 
     const result = await submitStudentRegistration({
-      session_id: String(session_id).trim(),
+      registration_type: isGeneral ? 'general' : 'session',
+      session_id: isGeneral ? undefined : String(session_id).trim(),
       full_name: String(full_name).trim(),
       phone: String(phone).trim(),
       email: email ? String(email).trim() : undefined,

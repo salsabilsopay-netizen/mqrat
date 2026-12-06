@@ -62,7 +62,7 @@ export default function WhatsAppFloatingButton() {
                 مقرأة الهدى الإلكترونية
               </h4>
               <p className="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
                 متصل الآن | خدمة المستفيدين
               </p>
             </div>
@@ -76,9 +76,9 @@ export default function WhatsAppFloatingButton() {
             href={WHATSAPP_DIRECT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs transition-all shadow-md hover:shadow-lg group"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs transition-colors shadow-md hover:shadow-lg"
           >
-            <WhatsAppIcon className="w-4 h-4 group-hover:scale-110 transition-transform" />
+            <WhatsAppIcon className="w-4 h-4" />
             <span>بدء المحادثة على واتساب</span>
             <span className="text-[11px] font-mono opacity-90" dir="ltr">
               ({WHATSAPP_FORMATTED_NUMBER})
@@ -87,30 +87,27 @@ export default function WhatsAppFloatingButton() {
         </div>
       )}
 
-      {/* Main Floating Trigger Button */}
+      {/* Main Static Floating Trigger Button */}
       <div className="flex items-center gap-2.5">
         <a
           href={WHATSAPP_DIRECT_URL}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="تواصل معنا عبر واتساب"
-          className="relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 group"
+          className="relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white shadow-2xl transition-colors duration-200"
         >
-          {/* Subtle Ambient Pulse Ripple */}
-          <span className="absolute inset-0 rounded-full bg-[#25D366] opacity-30 animate-ping pointer-events-none" />
-
           {/* WhatsApp Icon */}
-          <WhatsAppIcon className="w-7 h-7 sm:w-8 sm:h-8 group-hover:rotate-6 transition-transform" />
+          <WhatsAppIcon className="w-7 h-7 sm:w-8 sm:h-8" />
         </a>
 
-        {/* Desktop Helper Pill (Clickable directly to WhatsApp) */}
+        {/* Desktop Helper Pill (Static, Clickable directly to WhatsApp) */}
         <a
           href={WHATSAPP_DIRECT_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white text-forest-900 border border-emerald-200/80 shadow-lg text-xs font-bold transition-all hover:scale-102 backdrop-blur-sm group"
+          className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white text-forest-900 border border-emerald-200/80 shadow-lg text-xs font-bold transition-colors backdrop-blur-sm"
         >
-          <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#25D366]" />
           <span>تواصل عبر الواتساب</span>
           <span className="text-emerald-700 font-mono text-[11px]" dir="ltr">
             {WHATSAPP_FORMATTED_NUMBER}

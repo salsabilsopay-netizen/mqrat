@@ -10,6 +10,7 @@ import {
 } from '@/lib/data-layer';
 import { getAuthenticatedAdmin, isAdminAuthenticated } from '@/lib/auth';
 import { verifySameOrigin } from '@/lib/security';
+import { resolveDbPlatform } from '@/lib/session-metadata';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -41,13 +42,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    if (!body.name || !body.teacher_name || !body.platform || !body.time_slot || !body.days_schedule) {
+    const recitationMethod = typeof body.recitation_method === 'string' ? body.recitation_method.trim() : '';
+    const circleType = typeof body.circle_type === 'string' ? body.circle_type.trim() : '';
+
+    if (!body.name || !body.teacher_name || (!body.platform && !recitationMethod) || !body.time_slot || !body.days_schedule) {
       return NextResponse.json({ success: false, error: 'جميع الحقول الأساسية مطلوبة' }, { status: 400 });
     }
 
-    if (!['Zoom', 'Google Meet'].includes(body.platform)) {
-      return NextResponse.json({ success: false, error: 'المنصة المعتمدة غير صالحة' }, { status: 400 });
-    }
+    const dbPlatform = resolveDbPlatform(recitationMethod, body.platform);
 
     const parsedMaxStudents = body.max_students !== undefined && body.max_students !== null && String(body.max_students).trim() !== ''
       ? Math.max(1, parseInt(String(body.max_students), 10))
@@ -56,7 +58,9 @@ export async function POST(request: NextRequest) {
     const newSession = await createSessionRecord({
       name: String(body.name).trim(),
       teacher_name: String(body.teacher_name).trim(),
-      platform: body.platform,
+      platform: dbPlatform,
+      circle_type: circleType || undefined,
+      recitation_method: recitationMethod || (body.platform ? String(body.platform).trim() : undefined),
       days_count: String(body.days_count || '4 أيام').trim(),
       time_slot: String(body.time_slot).trim(),
       days_schedule: String(body.days_schedule).trim(),

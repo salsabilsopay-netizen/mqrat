@@ -18,6 +18,7 @@ import {
   IdCard,
 } from 'lucide-react';
 import { StudentApplication } from '@/types';
+import { GENERAL_SESSION_ID } from '@/lib/session-metadata';
 
 export default function AdminStudentsPage() {
   const [students, setStudents] = useState<StudentApplication[]>([]);
@@ -182,8 +183,16 @@ export default function AdminStudentsPage() {
                       <div className="text-[10px] text-charcoal-400">{s.residence_city}</div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-forest-700">{s.session_name || 'حلقة'}</div>
-                      <div className="text-[10px] text-charcoal-500">المعلمة: {s.teacher_name || 'غير محدد'}</div>
+                      {s.session_id === GENERAL_SESSION_ID ? (
+                        <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gold-50 text-gold-800 border border-gold-200">
+                          تسجيل عام بالمقرأة
+                        </span>
+                      ) : (
+                        <>
+                          <div className="font-semibold text-forest-700">{s.session_name || 'حلقة'}</div>
+                          <div className="text-[10px] text-charcoal-500">المعلمة: {s.teacher_name || 'غير محدد'}</div>
+                        </>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <span
@@ -309,11 +318,17 @@ export default function AdminStudentsPage() {
               </div>
 
               <div className="p-4 rounded-xl bg-forest-50 border border-forest-100">
-                <div className="font-bold text-forest-800 mb-2">معلومات الحلقة المختارة:</div>
-                <div className="text-xs text-forest-900 space-y-1">
-                  <div><strong>الحلقة:</strong> {selectedStudent.session_name || 'حلقة مقرأة الهدى'}</div>
-                  <div><strong>المعلمة:</strong> {selectedStudent.teacher_name || 'غير محدد'}</div>
-                </div>
+                <div className="font-bold text-forest-800 mb-2">نوع التسجيل والحلقة:</div>
+                {selectedStudent.session_id === GENERAL_SESSION_ID ? (
+                  <div className="text-xs text-forest-900">
+                    <strong>تسجيل عام بالمقرأة</strong> (بدون اختيار حلقة محددة — معتمد في الإحصائيات)
+                  </div>
+                ) : (
+                  <div className="text-xs text-forest-900 space-y-1">
+                    <div><strong>الحلقة:</strong> {selectedStudent.session_name || 'حلقة مقرأة الهدى'}</div>
+                    <div><strong>المعلمة:</strong> {selectedStudent.teacher_name || 'غير محدد'}</div>
+                  </div>
+                )}
               </div>
 
               {selectedStudent.notes && (
