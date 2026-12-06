@@ -111,16 +111,16 @@ export default function ScheduleSection() {
               أوقات وحلقات المقرأة
             </h2>
             <p className="text-xs sm:text-sm text-charcoal-600 mt-1 max-w-xl">
-              نظام تعليمي متكامل في رحاب القرآن الكريم عن بُعد بإشراف معلمات مؤهلات، مع إتاحة التسجيل العام أو اختيار حلقة محددة.
+              نظام تعليمي متكامل في رحاب القرآن الكريم عن بُعد بإشراف معلمات مؤهلات، مع إتاحة التسجيل في المقرأة أو اختيار حلقة محددة.
             </p>
           </div>
 
           <Link
-            href="/register/student?mode=general"
+            href="/register/student"
             className="btn-cinematic inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-forest-600 hover:bg-forest-700 text-white text-xs sm:text-sm font-bold shadow-card hover:shadow-elevated transition-all w-fit group"
           >
             <GraduationCap className="w-4 h-4 text-gold-300" />
-            <span>التسجيل العام للطالبة (بدون التقيد بحلقة)</span>
+            <span>التسجيل في المقرأة</span>
             <ArrowLeft className="w-4 h-4 text-gold-300 transition-transform duration-200 group-hover:-translate-x-1" />
           </Link>
         </Reveal>
@@ -186,7 +186,7 @@ export default function ScheduleSection() {
               <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-charcoal-700 leading-relaxed">
                 <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-forest-100/60 hover:border-gold-300 transition-colors">
                   <span className="w-4 h-4 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">١</span>
-                  <span><strong>اختيار الحلقة:</strong> استعراض شريط الحلقات واختيار حلقة «متاح التسجيل» أو التسجيل العام.</span>
+                  <span><strong>اختيار الحلقة:</strong> استعراض شريط الحلقات واختيار حلقة «متاح التسجيل» أو التسجيل في المقرأة.</span>
                 </li>
                 <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-forest-100/60 hover:border-gold-300 transition-colors">
                   <span className="w-4 h-4 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">٢</span>
@@ -198,7 +198,7 @@ export default function ScheduleSection() {
                 </li>
                 <li className="flex items-start gap-2 bg-white p-2.5 rounded-xl border border-forest-100/60 hover:border-gold-300 transition-colors">
                   <span className="w-4 h-4 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">٤</span>
-                  <span><strong>إتمام التسجيل:</strong> الانضمام لمجموعة الحلقة أو اعتماد التسجيل العام فوراً.</span>
+                  <span><strong>إتمام التسجيل:</strong> الانضمام لمجموعة الحلقة أو اعتماد التسجيل في المقرأة فوراً.</span>
                 </li>
               </ol>
             </div>
@@ -469,35 +469,35 @@ export default function ScheduleSection() {
                   </>
                 ) : (
                   <div className="py-10 text-center text-ivory-200 text-xs">
-                    لا توجد حلقات مطابقة لخيار التصفية المحدد. يمكنكِ إزالة التصفية أو استخدام التسجيل العام بالأسفل.
+                    لا توجد حلقات مطابقة لخيار التصفية المحدد. يمكنكِ إزالة التصفية أو التسجيل في المقرأة بالأسفل.
                   </div>
                 )}
               </div>
             </div>
 
-            {/* General Student Registration Strip Callout */}
+            {/* Direct Maqraa Student Registration Callout */}
             <Reveal delay={160}>
               <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-ivory-50 border border-forest-200/70 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-subtle">
                 <div className="text-right">
                   <h4 className="text-sm sm:text-base font-bold text-forest-800">
-                    التسجيل العام في مقرأة الهدى
+                    التسجيل في مقرأة الهدى
                   </h4>
                   <p className="text-xs text-charcoal-600 mt-0.5">
                     بإمكانكِ تسجيل بياناتكِ مباشرة في المقرأة كطالبة دون التقيد بحلقة معينة، وسيُعتمد تسجيلكِ فوراً في سجلات وإحصائيات المقرأة.
                   </p>
                 </div>
                 <Link
-                  href="/register/student?mode=general"
+                  href="/register/student"
                   className="btn-cinematic inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gold-600 hover:bg-gold-700 text-forest-950 font-bold text-xs shadow-sm whitespace-nowrap group"
                 >
-                  <span>تسجيل طالبة عام الآن</span>
+                  <span>سجلي في المقرأة الآن</span>
                   <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-1" />
                 </Link>
               </div>
             </Reveal>
           </>
         ) : (
-          /* Institutional Empty State + General Registration CTA */
+          /* Institutional Empty State + Maqraa Registration CTA */
           <Reveal delay={120}>
             <div className="p-8 sm:p-10 rounded-2xl bg-ivory-50 border border-forest-100 text-center max-w-2xl mx-auto shadow-subtle">
               <div className="w-12 h-12 rounded-2xl bg-forest-100 text-forest-700 mx-auto flex items-center justify-center mb-4">
@@ -507,14 +507,14 @@ export default function ScheduleSection() {
                 مواعيد الحلقات القرآنية
               </h3>
               <p className="text-xs sm:text-sm text-charcoal-600 leading-relaxed max-w-lg mx-auto mb-6">
-                يتم تحديث وإعلان جداول الحلقات القرآنية المعتمدة بالتنسيق مع إدارة المقرأة والمعلمات. يمكنكِ حالياً التسجيل العام كطالبة مباشرة في المقرأة.
+                يتم تحديث وإعلان جداول الحلقات القرآنية المعتمدة بالتنسيق مع إدارة المقرأة والمعلمات. يمكنكِ حالياً التسجيل في مقرأة الهدى مباشرة.
               </p>
               <Link
-                href="/register/student?mode=general"
+                href="/register/student"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest-600 hover:bg-forest-700 text-white text-xs font-bold shadow-sm"
               >
                 <BookOpen className="w-3.5 h-3.5 text-gold-300" />
-                <span>التسجيل العام للطالبة</span>
+                <span>التسجيل في المقرأة</span>
               </Link>
             </div>
           </Reveal>

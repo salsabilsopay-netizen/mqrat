@@ -114,12 +114,12 @@ export default function Footer() {
             </h4>
             <div className="flex flex-col gap-2.5 text-sm">
               <Link
-                href="/register/student?mode=general"
+                href="/register/student"
                 className="flex items-center justify-between p-3 rounded-xl bg-forest-800/60 hover:bg-forest-800 border border-forest-700/60 transition-colors group"
               >
                 <div className="flex items-center gap-2 text-ivory-200 group-hover:text-white">
                   <Award className="w-4 h-4 text-gold-400" />
-                  <span>التسجيل العام كطالبة</span>
+                  <span>التسجيل في المقرأة</span>
                 </div>
                 <span className="text-xs text-gold-400">تسجيل مباشر ←</span>
               </Link>

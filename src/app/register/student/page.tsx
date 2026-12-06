@@ -1,29 +1,25 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
-import { GraduationCap, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, MessageCircle, ShieldCheck, User, Phone, Mail, IdCard, Globe, MapPin, Calendar, Users, BarChart3 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, MessageCircle, ShieldCheck, User, Phone, Mail, IdCard, Globe, MapPin, Calendar, BarChart3 } from 'lucide-react';
 import { QuranSession, StudentRegistrationType } from '@/types';
 import { safeParseJsonResponse } from '@/lib/client-image-compressor';
-import { isSessionAvailable, isSessionFull, sortSessionsAvailableFirst } from '@/lib/session-metadata';
+import { isSessionFull } from '@/lib/session-metadata';
 import { WHATSAPP_DIRECT_URL, WHATSAPP_FORMATTED_NUMBER } from '@/components/WhatsAppButton';
 
 function StudentRegisterContent() {
   const searchParams = useSearchParams();
   const initialSessionId = searchParams.get('sessionId') || '';
-  const initialModeParam = searchParams.get('mode');
 
-  // Mode: 'general' (register directly & count immediately in stats) or 'session' (specific circle)
-  const [registrationType, setRegistrationType] = useState<StudentRegistrationType>(
-    initialSessionId ? 'session' : initialModeParam === 'session' ? 'session' : 'general'
-  );
+  // Mode is determined purely by whether a specific circle link (?sessionId=...) was opened
+  const registrationType: StudentRegistrationType = initialSessionId ? 'session' : 'general';
 
-  // Sessions state
-  const [sessions, setSessions] = useState<QuranSession[]>([]);
+  // Selected session state (only used when initialSessionId is passed)
   const [selectedSession, setSelectedSession] = useState<QuranSession | null>(null);
-  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [loadingSessions, setLoadingSessions] = useState(Boolean(initialSessionId));
 
   // Workflow Stages: 1 = Details (+ inline commitment in general mode), 2 = Commitment (session mode), 3 = Confirmation
   const [stage, setStage] = useState<1 | 2 | 3>(1);
@@ -47,24 +43,20 @@ function StudentRegisterContent() {
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [applicationId, setApplicationId] = useState<string | null>(null);
 
-  // Load available sessions (available ones sorted first)
+  // Load selected session only when opened via a specific circle link (?sessionId=...)
   useEffect(() => {
+    if (!initialSessionId) {
+      setLoadingSessions(false);
+      return;
+    }
+
     fetch('/api/sessions')
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
-          const list: QuranSession[] = sortSessionsAvailableFirst(data.sessions || []);
-          setSessions(list);
-          if (initialSessionId) {
-            const found = list.find((s) => s.id === initialSessionId);
-            if (found) {
-              setSelectedSession(found);
-              setRegistrationType('session');
-            }
-          } else if (list.length > 0) {
-            const available = list.find((s) => isSessionAvailable(s));
-            if (available) setSelectedSession(available);
-          }
+          const list: QuranSession[] = data.sessions || [];
+          const found = list.find((s) => s.id === initialSessionId) || null;
+          setSelectedSession(found);
         }
       })
       .catch((err) => console.error(err))
@@ -130,7 +122,7 @@ function StudentRegisterContent() {
 
     if (registrationType === 'session') {
       if (!selectedSession) {
-        setErrorMessage('يرجى اختيار الحلقة المراد التسجيل بها أو التبديل إلى التسجيل العام');
+        setErrorMessage('الحلقة المختارة غير متاحة حالياً');
         return;
       }
       const selectedFull = isSessionFull(selectedSession);
@@ -196,7 +188,7 @@ function StudentRegisterContent() {
                 بوابة الطالبات
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold text-forest-800">
-                التسجيل في حلقات مقرأة الهدى
+                {registrationType === 'session' ? 'التسجيل في حلقة بمقرأة الهدى' : 'التسجيل في مقرأة الهدى'}
               </h1>
             </div>
 
@@ -205,23 +197,27 @@ function StudentRegisterContent() {
               <div className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition-colors duration-300 ${stage >= 1 ? 'bg-forest-600 text-white shadow-sm' : 'bg-charcoal-100 text-charcoal-400'}`}>
                 ١
               </div>
-              <div className={`w-6 sm:w-10 h-0.5 transition-colors duration-300 ${stage >= 2 ? 'bg-forest-600' : 'bg-charcoal-200'}`} />
-              <div className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition-colors duration-300 ${stage >= 2 ? 'bg-forest-600 text-white shadow-sm' : 'bg-charcoal-100 text-charcoal-400'}`}>
-                ٢
-              </div>
-              <div className={`w-6 sm:w-10 h-0.5 transition-colors duration-300 ${stage >= 3 ? 'bg-forest-600' : 'bg-charcoal-200'}`} />
+              {registrationType === 'session' && (
+                <>
+                  <div className={`w-6 sm:w-10 h-0.5 transition-colors duration-300 ${stage >= 2 ? 'bg-forest-600' : 'bg-charcoal-200'}`} />
+                  <div className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition-colors duration-300 ${stage >= 2 ? 'bg-forest-600 text-white shadow-sm' : 'bg-charcoal-100 text-charcoal-400'}`}>
+                    ٢
+                  </div>
+                </>
+              )}
+              <div className={`w-6 sm:w-10 h-0.5 transition-colors duration-300 ${stage === 3 ? 'bg-forest-600' : 'bg-charcoal-200'}`} />
               <div className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition-colors duration-300 ${stage === 3 ? 'bg-gold-600 text-white shadow-sm' : 'bg-charcoal-100 text-charcoal-400'}`}>
-                ٣
+                {registrationType === 'session' ? '٣' : '٢'}
               </div>
             </div>
           </div>
 
           {/* Current Step Title */}
           <div className="pt-4 text-xs font-semibold text-charcoal-500">
-            {stage === 1 && registrationType === 'general' && 'التسجيل العام السريع: أدخلي بياناتكِ وأرسلي الطلب ليُعتمد فوراً في المقرأة والإحصائيات'}
-            {stage === 1 && registrationType === 'session' && 'المرحلة الأولى: تعبئة بيانات الطالبة والحلقة المختارة'}
+            {stage === 1 && registrationType === 'general' && 'تعبئة بيانات الطالبة لإتمام التسجيل في مقرأة الهدى'}
+            {stage === 1 && registrationType === 'session' && 'المرحلة الأولى: تعبئة بيانات الطالبة للحلقة المختارة'}
             {stage === 2 && 'المرحلة الثانية: التعهد والالتزام بضوابط المقرأة'}
-            {stage === 3 && (registrationType === 'general' ? 'تم التسجيل العام والاعتماد بنجاح' : 'المرحلة الثالثة: تأكيد التسجيل ورابط حلقة الواتساب')}
+            {stage === 3 && (registrationType === 'general' ? 'تم تأكيد التسجيل في المقرأة بنجاح' : 'المرحلة الثالثة: تأكيد التسجيل ورابط حلقة الواتساب')}
           </div>
         </div>
 
@@ -237,125 +233,30 @@ function StudentRegisterContent() {
         {stage === 1 && (
           <form onSubmit={handleProceedToStage2} className="animate-hero-title bg-white rounded-3xl border border-forest-100 p-6 sm:p-10 shadow-card space-y-6">
 
-            {/* Registration Mode Switcher */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setRegistrationType('general')}
-                className={`p-4 rounded-2xl border text-right transition-all ${
-                  registrationType === 'general'
-                    ? 'bg-forest-50 border-forest-600 ring-1 ring-forest-600 shadow-sm'
-                    : 'bg-ivory-50/60 border-forest-100 hover:bg-forest-50/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-forest-800 flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-gold-600" />
-                    <span>التسجيل العام في المقرأة</span>
-                  </span>
-                  {registrationType === 'general' && (
-                    <span className="text-[10px] font-bold bg-forest-600 text-white px-2 py-0.5 rounded-full">مختار</span>
-                  )}
-                </div>
-                <p className="text-[11px] text-charcoal-600 leading-relaxed">
-                  سجلي بياناتكِ مباشرة وأرسلي الطلب دون التقيد بحلقة محددة، ويظهر العدد مباشرة في الإحصائيات.
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setRegistrationType('session')}
-                className={`p-4 rounded-2xl border text-right transition-all ${
-                  registrationType === 'session'
-                    ? 'bg-forest-50 border-forest-600 ring-1 ring-forest-600 shadow-sm'
-                    : 'bg-ivory-50/60 border-forest-100 hover:bg-forest-50/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-bold text-forest-800 flex items-center gap-1.5">
-                    <GraduationCap className="w-4 h-4 text-gold-600" />
-                    <span>التسجيل في حلقة محددة</span>
-                  </span>
-                  {registrationType === 'session' && (
-                    <span className="text-[10px] font-bold bg-forest-600 text-white px-2 py-0.5 rounded-full">مختار</span>
-                  )}
-                </div>
-                <p className="text-[11px] text-charcoal-600 leading-relaxed">
-                  اختاري إحدى الحلقات المتاحة للتسجيل الآن مع ظهور رابط مجموعة الواتساب بعد الإتمام.
-                </p>
-              </button>
-            </div>
-
-            {/* Session Pre-population / Selection (Only for session registration mode) */}
-            {registrationType === 'session' ? (
+            {/* Pre-selected Circle Summary (Shown ONLY when arriving from a specific circle link) */}
+            {registrationType === 'session' && (
               <div className="p-4 sm:p-5 rounded-2xl bg-ivory-50 border border-forest-100">
-                <label className="block text-xs font-bold text-forest-800 mb-2">
-                  الحلقة والمعلمة المختارة <span className="text-rose-500">*</span>
-                </label>
-
+                <div className="text-xs font-bold text-forest-800 mb-2">الحلقة المختارة:</div>
                 {loadingSessions ? (
-                  <div className="text-xs text-charcoal-500 py-2">جارٍ تحميل الحلقات...</div>
-                ) : sessions.length > 0 ? (
-                  <div className="space-y-2">
-                    <select
-                      value={selectedSession?.id || ''}
-                      onChange={(e) => {
-                        const found = sessions.find((s) => s.id === e.target.value);
-                        if (found) setSelectedSession(found);
-                      }}
-                      className="w-full px-4 py-3 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-sm outline-none bg-white font-medium"
-                    >
-                      {sessions.map((s) => {
-                        const isFull = isSessionFull(s);
-                        const isUnavailable = s.status !== 'متاح' || isFull;
-                        const methodDisplay = s.recitation_method || s.platform;
-                        const seatInfo = typeof s.max_students === 'number' && s.max_students > 0
-                          ? isFull
-                            ? '[مكتملة العدد]'
-                            : `[المتبقي: ${s.max_students - (s.registered_students_count ?? 0)} مقعد]`
-                          : '';
-
-                        return (
-                          <option key={s.id} value={s.id} disabled={isUnavailable}>
-                            {s.name} — المعلمة: {s.teacher_name} ({methodDisplay} | {s.time_slot}) {s.status !== 'متاح' ? '[غير متاح]' : seatInfo}
-                          </option>
-                        );
-                      })}
-                    </select>
-
-                    {selectedSession && (
-                      <div className="mt-2 text-xs text-charcoal-600 flex flex-wrap gap-4 pt-2 border-t border-forest-100">
-                        <span><strong>المعلمة:</strong> {selectedSession.teacher_name}</span>
-                        {selectedSession.circle_type && (
-                          <span><strong>نوع الحلقة:</strong> {selectedSession.circle_type}</span>
-                        )}
-                        <span><strong>الطريقة / المنصة:</strong> {selectedSession.recitation_method || selectedSession.platform}</span>
-                        <span><strong>الموعد:</strong> {selectedSession.time_slot}</span>
-                        <span><strong>الأيام:</strong> {selectedSession.days_schedule}</span>
-                        {typeof selectedSession.max_students === 'number' && selectedSession.max_students > 0 && (
-                          <span>
-                            <strong>المقاعد الشاغرة:</strong>{' '}
-                            <span className="font-semibold text-forest-700">
-                              {Math.max(0, selectedSession.max_students - (selectedSession.registered_students_count ?? 0))} من أصل {selectedSession.max_students}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                    )}
+                  <div className="text-xs text-charcoal-500">جارٍ تحميل بيانات الحلقة...</div>
+                ) : selectedSession ? (
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-extrabold text-forest-800">{selectedSession.name}</div>
+                    <div className="text-xs text-charcoal-600 flex flex-wrap gap-x-4 gap-y-1">
+                      <span><strong>المعلمة:</strong> {selectedSession.teacher_name}</span>
+                      {selectedSession.circle_type && (
+                        <span><strong>نوع الحلقة:</strong> {selectedSession.circle_type}</span>
+                      )}
+                      <span><strong>الطريقة / المنصة:</strong> {selectedSession.recitation_method || selectedSession.platform}</span>
+                      <span><strong>الموعد:</strong> {selectedSession.time_slot}</span>
+                      <span><strong>الأيام:</strong> {selectedSession.days_schedule}</span>
+                    </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs leading-relaxed">
-                    لا توجد حلقات متاحة للتسجيل حالياً. يمكنكِ اختيار «التسجيل العام في المقرأة» أعلاه لإرسال بياناتكِ مباشرة.
+                  <div className="text-xs text-rose-700">
+                    لم يتم العثور على الحلقة المطلوبة. يمكنكِ العودة إلى <Link href="/schedule" className="underline font-bold">جدول الحلقات</Link>.
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-950 leading-relaxed flex items-start gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block mb-0.5">مسار التسجيل العام في المقرأة</strong>
-                  تسجيل مباشر لطالبات مقرأة الهدى دون اشتراط اختيار حلقة محددة. فور الإرسال يتم حفظ بياناتكِ لدى الإدارة وتُحتسب مشاركتكِ تلقائياً ضمن إحصائيات المقرأة المعتمدة.
-                </div>
               </div>
             )}
 
@@ -576,7 +477,7 @@ function StudentRegisterContent() {
                   {registrationType === 'general'
                     ? submitting
                       ? 'جارٍ إرسال التسجيل...'
-                      : 'إرسال التسجيل العام الآن'
+                      : 'إرسال وإتمام التسجيل'
                     : 'التالي: التعهد والالتزام'}
                 </span>
                 <ArrowLeft className="w-4 h-4 text-gold-300 transition-transform duration-200 group-hover:-translate-x-1" />

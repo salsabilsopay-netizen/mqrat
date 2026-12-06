@@ -185,7 +185,7 @@ export default function AdminStudentsPage() {
                     <td className="py-3.5 px-4">
                       {s.session_id === GENERAL_SESSION_ID ? (
                         <span className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gold-50 text-gold-800 border border-gold-200">
-                          تسجيل عام بالمقرأة
+                          التسجيل في المقرأة
                         </span>
                       ) : (
                         <>
@@ -321,7 +321,7 @@ export default function AdminStudentsPage() {
                 <div className="font-bold text-forest-800 mb-2">نوع التسجيل والحلقة:</div>
                 {selectedStudent.session_id === GENERAL_SESSION_ID ? (
                   <div className="text-xs text-forest-900">
-                    <strong>تسجيل عام بالمقرأة</strong> (بدون اختيار حلقة محددة — معتمد في الإحصائيات)
+                    <strong>التسجيل في المقرأة</strong> (بدون اختيار حلقة محددة — معتمد في الإحصائيات)
                   </div>
                 ) : (
                   <div className="text-xs text-forest-900 space-y-1">
