@@ -8,7 +8,6 @@ import { ArrowLeft, ArrowRight, CheckCircle2, AlertCircle, MessageCircle, Shield
 import { QuranSession, StudentRegistrationType } from '@/types';
 import { safeParseJsonResponse } from '@/lib/client-image-compressor';
 import { isSessionFull } from '@/lib/session-metadata';
-import { parseFlexibleBirthDate } from '@/lib/date-utils';
 import { WHATSAPP_DIRECT_URL, WHATSAPP_FORMATTED_NUMBER } from '@/components/WhatsAppButton';
 
 function StudentRegisterContent() {
@@ -36,7 +35,7 @@ function StudentRegisterContent() {
   const [residenceCountry, setResidenceCountry] = useState('المملكة العربية السعودية');
   const [residenceCity, setResidenceCity] = useState('');
   const [birthDate, setBirthDate] = useState('');
-  const [circleCategory, setCircleCategory] = useState<'أطفال' | 'كبار' | ''>('');
+  const [circleCategory, setCircleCategory] = useState<'كبار' | 'أطفال' | ''>('');
   const [commitmentAccepted, setCommitmentAccepted] = useState(false);
 
   // Submission State
@@ -146,11 +145,6 @@ function StudentRegisterContent() {
 
     if (!circleCategory) {
       setErrorMessage('يرجى اختيار نوع الحلقة (أطفال أو كبار)');
-      return;
-    }
-
-    if (!parseFlexibleBirthDate(birthDate)) {
-      setErrorMessage('يرجى كتابة تاريخ أو سنة الميلاد بشكل صحيح (مثال: 1995/05/14 أو 1416/02/10 أو 1995)');
       return;
     }
 
@@ -429,7 +423,7 @@ function StudentRegisterContent() {
                 </div>
               </div>
 
-              {/* Birth Date (Free-text entry for easy typing on mobile) */}
+              {/* Birth Date (Free Text Input) */}
               <div>
                 <label className="block text-xs font-bold text-charcoal-700 mb-1.5">
                   تاريخ الميلاد <span className="text-rose-500">*</span>
@@ -439,53 +433,38 @@ function StudentRegisterContent() {
                   <input
                     type="text"
                     required
-                    dir="ltr"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    placeholder="1998/05/14 أو 1418/01/10"
-                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-sm outline-none bg-ivory-50/40 text-right"
+                    placeholder="مثال: 1995/05/14 أو 1416/03/20"
+                    className="w-full pr-10 pl-4 py-2.5 rounded-xl border border-charcoal-300 focus:border-forest-600 focus:ring-1 focus:ring-forest-600 text-sm outline-none bg-ivory-50/40"
                   />
                 </div>
                 <span className="text-[11px] text-charcoal-500 mt-1 block">
-                  اكتبي تاريخ الميلاد كتابةً (ميلادي أو هجري أو سنة الميلاد، مثال: 1415/06/20 أو 1995).
+                  اكتبي تاريخ الميلاد كتابة (بالميلادي أو الهجري)
                 </span>
               </div>
 
-              {/* Circle Category (أطفال / كبار) */}
+              {/* Circle Type Question: أطفال / كبار */}
               <div>
                 <label className="block text-xs font-bold text-charcoal-700 mb-1.5">
                   نوع الحلقة <span className="text-rose-500">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {(['كبار', 'أطفال'] as const).map((option) => {
-                    const selected = circleCategory === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => setCircleCategory(option)}
-                        aria-pressed={selected}
-                        className={`py-2.5 px-4 rounded-xl border text-sm font-bold transition-all flex items-center justify-center gap-2 ${
-                          selected
-                            ? 'bg-forest-600 text-white border-forest-600 shadow-sm'
-                            : 'bg-ivory-50/60 text-charcoal-700 border-charcoal-300 hover:bg-forest-50 hover:border-forest-400'
-                        }`}
-                      >
-                        <span
-                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                            selected ? 'border-white bg-white' : 'border-charcoal-400'
-                          }`}
-                        >
-                          {selected && <span className="w-2 h-2 rounded-full bg-forest-600" />}
-                        </span>
-                        <span>{option}</span>
-                      </button>
-                    );
-                  })}
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(['كبار', 'أطفال'] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setCircleCategory(option)}
+                      className={`py-2.5 px-4 rounded-xl border text-sm font-bold transition-all ${
+                        circleCategory === option
+                          ? 'bg-forest-600 text-white border-forest-600 shadow-sm'
+                          : 'bg-ivory-50/60 text-charcoal-700 border-charcoal-300 hover:bg-forest-50 hover:border-forest-400'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
                 </div>
-                <span className="text-[11px] text-charcoal-500 mt-1 block">
-                  حددي الفئة المناسبة للتسجيل (أطفال أو كبار).
-                </span>
               </div>
 
             </div>

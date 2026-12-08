@@ -312,8 +312,9 @@ export default function AdminStudentsPage() {
                   <span className="font-semibold">{selectedStudent.residence_country} — {selectedStudent.residence_city}</span>
                 </div>
                 <div>
-                  <span className="text-charcoal-500 block mb-1">تاريخ الميلاد:</span>
-                  <span className="font-mono">{selectedStudent.birth_date}</span>
+                  <span className="text-charcoal-500 block mb-1">تاريخ الميلاد ونوع الحلقة:</span>
+                  <span className="font-mono">{selectedStudent.birth_date}</span>{' '}
+                  <span className="font-semibold text-forest-700">({selectedStudent.is_child ? 'أطفال' : 'كبار'})</span>
                 </div>
               </div>
 

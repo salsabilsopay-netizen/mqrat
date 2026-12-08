@@ -12,33 +12,23 @@ export default function StatisticsSection() {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    const loadStats = () => {
-      fetch(`/api/statistics?_t=${Date.now()}`, { cache: 'no-store' })
-        .then((res) => {
-          if (!res.ok) throw new Error('فشل جلب البيانات');
-          return res.json();
-        })
-        .then((data) => {
-          if (data.success) {
-            setStats(data.stats);
-            setHasError(false);
-          } else {
-            setHasError(true);
-          }
-        })
-        .catch((err) => {
-          console.error('Error fetching statistics:', err);
+    fetch('/api/statistics', { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error('فشل جلب البيانات');
+        return res.json();
+      })
+      .then((data) => {
+        if (data.success) {
+          setStats(data.stats);
+        } else {
           setHasError(true);
-        })
-        .finally(() => setLoading(false));
-    };
-
-    loadStats();
-    const handlePageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) loadStats();
-    };
-    window.addEventListener('pageshow', handlePageShow);
-    return () => window.removeEventListener('pageshow', handlePageShow);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching statistics:', err);
+        setHasError(true);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const statCards = [

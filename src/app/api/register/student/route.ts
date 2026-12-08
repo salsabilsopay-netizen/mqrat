@@ -2,7 +2,93 @@ import { NextRequest, NextResponse } from 'next/server';
 import { submitStudentRegistration } from '@/lib/data-layer';
 import { checkRateLimit, recordRateLimitFailure } from '@/lib/rate-limit';
 import { getClientIp, verifySameOrigin } from '@/lib/security';
-import { parseFlexibleBirthDate } from '@/lib/date-utils';
+
+function toAsciiDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+function clampDay(year: number, month: number, day: number): string {
+  const safeMonth = Math.min(12, Math.max(1, month));
+  const maxDay = new Date(year, safeMonth, 0).getDate();
+  const safeDay = Math.min(maxDay, Math.max(1, day));
+  return `${String(year).padStart(4, '0')}-${String(safeMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+}
+
+/**
+ * Normalizes free-text birth date (Gregorian or Hijri, YYYY/MM/DD, DD/MM/YYYY, or year-only)
+ * into a valid ISO YYYY-MM-DD date compatible with PostgreSQL DATE column.
+ */
+function normalizeBirthDate(raw: string, isChildFallback: boolean): string {
+  const cleaned = toAsciiDigits(String(raw || '').trim());
+  const parts: string[] = Array.from(cleaned.match(/\d+/g) ?? []);
+  const [p0 = '', p1 = '', p2 = ''] = parts;
+  const currentYear = new Date().getFullYear();
+
+  const resolveYear = (y: number): number | null => {
+    // Hijri year range (approx 1300 - 1470 AH) -> convert to approximate Gregorian year
+    if (y >= 1300 && y <= 1470) {
+      return Math.round(y * 0.970224 + 621.5774);
+    }
+    if (y >= 1900 && y <= currentYear) {
+      return y;
+    }
+    return null;
+  };
+
+  if (parts.length >= 3) {
+    const n0 = parseInt(p0, 10);
+    const n1 = parseInt(p1, 10);
+    const n2 = parseInt(p2, 10);
+
+    // Format: YYYY/MM/DD
+    if (p0.length === 4) {
+      const gYear = resolveYear(n0);
+      if (gYear) return clampDay(gYear, n1, n2);
+    }
+    // Format: DD/MM/YYYY
+    if (p2.length === 4) {
+      const gYear = resolveYear(n2);
+      if (gYear) return clampDay(gYear, n1, n0);
+    }
+  } else if (parts.length === 2) {
+    const n0 = parseInt(p0, 10);
+    const n1 = parseInt(p1, 10);
+    if (p0.length === 4) {
+      const gYear = resolveYear(n0);
+      if (gYear) return clampDay(gYear, n1, 1);
+    }
+    if (p1.length === 4) {
+      const gYear = resolveYear(n1);
+      if (gYear) return clampDay(gYear, n0, 1);
+    }
+  } else if (parts.length === 1) {
+    const n0 = parseInt(p0, 10);
+    if (p0.length === 4) {
+      const gYear = resolveYear(n0);
+      if (gYear) return `${String(gYear).padStart(4, '0')}-01-01`;
+    }
+    // Age entered directly (e.g., "25" or "10")
+    if (n0 >= 3 && n0 <= 110) {
+      return `${String(currentYear - n0).padStart(4, '0')}-01-01`;
+    }
+  }
+
+  return isChildFallback ? '2018-01-01' : '1995-01-01';
+}
+
+function calculateIsChild(birthDateStr: string): boolean {
+  const dob = new Date(birthDateStr);
+  if (isNaN(dob.getTime())) return false;
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  const monthDiff = now.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dob.getDate())) {
+    age--;
+  }
+  return age < 16;
+}
 
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
@@ -50,12 +136,17 @@ export async function POST(request: NextRequest) {
       !nationality ||
       !residence_country ||
       !residence_city ||
-      !birth_date
+      !birth_date ||
+      String(birth_date).trim().length < 1
     ) {
       return NextResponse.json(
         { success: false, error: 'يرجى تعبئة جميع الحقول الإلزامية بدقة' },
         { status: 400 }
       );
+    }
+
+    if (circle_category !== undefined && circle_category !== '' && !['أطفال', 'كبار'].includes(circle_category)) {
+      return NextResponse.json({ success: false, error: 'نوع الحلقة غير صالح' }, { status: 400 });
     }
 
     if (
@@ -73,18 +164,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'نوع الهوية غير صالح' }, { status: 400 });
     }
 
-    if (circle_category !== undefined && circle_category !== '' && !['أطفال', 'كبار'].includes(circle_category)) {
-      return NextResponse.json({ success: false, error: 'نوع الحلقة غير صالح' }, { status: 400 });
-    }
-
-    const parsedDate = parseFlexibleBirthDate(String(birth_date));
-    if (!parsedDate) {
-      return NextResponse.json(
-        { success: false, error: 'يرجى كتابة تاريخ أو سنة الميلاد بشكل صحيح (مثال: 1995/05/14 أو 1416/02/10)' },
-        { status: 400 }
-      );
-    }
-
     if (commitment_accepted !== true) {
       return NextResponse.json(
         { success: false, error: 'يجب الموافقة على تعهد الطالبة للمتابعة' },
@@ -92,20 +171,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const is_child =
+    const rawBirthDate = String(birth_date).trim();
+    const isChildExplicit =
       circle_category === 'أطفال'
         ? true
         : circle_category === 'كبار'
         ? false
-        : parsedDate.inferredIsChild;
-
-    const notesParts: string[] = [];
-    if (circle_category === 'أطفال' || circle_category === 'كبار') {
-      notesParts.push(`نوع الحلقة: ${circle_category}`);
-    }
-    if (parsedDate.rawText !== parsedDate.isoDate) {
-      notesParts.push(`الميلاد المدخل: ${parsedDate.rawText}`);
-    }
+        : null;
+    const normalizedBirthDate = normalizeBirthDate(rawBirthDate, isChildExplicit === true);
+    const is_child = isChildExplicit !== null ? isChildExplicit : calculateIsChild(normalizedBirthDate);
 
     const result = await submitStudentRegistration({
       registration_type: isGeneral ? 'general' : 'session',
@@ -118,10 +192,9 @@ export async function POST(request: NextRequest) {
       nationality: String(nationality).trim(),
       residence_country: String(residence_country).trim(),
       residence_city: String(residence_city).trim(),
-      birth_date: parsedDate.isoDate,
+      birth_date: normalizedBirthDate,
       is_child,
       commitment_accepted: true,
-      notes: notesParts.length > 0 ? notesParts.join(' | ') : undefined,
     });
 
     return NextResponse.json({
