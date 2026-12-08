@@ -2,18 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { submitStudentRegistration } from '@/lib/data-layer';
 import { checkRateLimit, recordRateLimitFailure } from '@/lib/rate-limit';
 import { getClientIp, verifySameOrigin } from '@/lib/security';
-
-function calculateIsChild(birthDateStr: string): boolean {
-  const dob = new Date(birthDateStr);
-  if (isNaN(dob.getTime())) return false;
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const monthDiff = now.getMonth() - dob.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dob.getDate())) {
-    age--;
-  }
-  return age < 16;
-}
+import { parseFlexibleBirthDate } from '@/lib/date-utils';
 
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
@@ -46,6 +35,7 @@ export async function POST(request: NextRequest) {
       residence_country,
       residence_city,
       birth_date,
+      circle_category,
       commitment_accepted,
     } = body;
 
@@ -83,6 +73,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'نوع الهوية غير صالح' }, { status: 400 });
     }
 
+    if (circle_category !== undefined && circle_category !== '' && !['أطفال', 'كبار'].includes(circle_category)) {
+      return NextResponse.json({ success: false, error: 'نوع الحلقة غير صالح' }, { status: 400 });
+    }
+
+    const parsedDate = parseFlexibleBirthDate(String(birth_date));
+    if (!parsedDate) {
+      return NextResponse.json(
+        { success: false, error: 'يرجى كتابة تاريخ أو سنة الميلاد بشكل صحيح (مثال: 1995/05/14 أو 1416/02/10)' },
+        { status: 400 }
+      );
+    }
+
     if (commitment_accepted !== true) {
       return NextResponse.json(
         { success: false, error: 'يجب الموافقة على تعهد الطالبة للمتابعة' },
@@ -90,7 +92,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const is_child = calculateIsChild(String(birth_date));
+    const is_child =
+      circle_category === 'أطفال'
+        ? true
+        : circle_category === 'كبار'
+        ? false
+        : parsedDate.inferredIsChild;
+
+    const notesParts: string[] = [];
+    if (circle_category === 'أطفال' || circle_category === 'كبار') {
+      notesParts.push(`نوع الحلقة: ${circle_category}`);
+    }
+    if (parsedDate.rawText !== parsedDate.isoDate) {
+      notesParts.push(`الميلاد المدخل: ${parsedDate.rawText}`);
+    }
 
     const result = await submitStudentRegistration({
       registration_type: isGeneral ? 'general' : 'session',
@@ -103,9 +118,10 @@ export async function POST(request: NextRequest) {
       nationality: String(nationality).trim(),
       residence_country: String(residence_country).trim(),
       residence_city: String(residence_city).trim(),
-      birth_date: String(birth_date).trim(),
+      birth_date: parsedDate.isoDate,
       is_child,
       commitment_accepted: true,
+      notes: notesParts.length > 0 ? notesParts.join(' | ') : undefined,
     });
 
     return NextResponse.json({

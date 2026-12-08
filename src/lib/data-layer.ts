@@ -356,6 +356,7 @@ export async function submitStudentRegistration(data: {
   birth_date: string;
   is_child: boolean;
   commitment_accepted: boolean;
+  notes?: string;
 }): Promise<{ success: boolean; id: string; whatsapp_url?: string }> {
   const isGeneral = data.registration_type === 'general' || !data.session_id || data.session_id === GENERAL_SESSION_ID;
 
@@ -404,6 +405,7 @@ export async function submitStudentRegistration(data: {
         birth_date: data.birth_date,
         is_child: data.is_child,
         commitment_accepted: data.commitment_accepted,
+        notes: data.notes || null,
         status: 'approved',
       })
       .select('id')

@@ -12,23 +12,33 @@ export default function StatisticsPage() {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/statistics')
-      .then((res) => {
-        if (!res.ok) throw new Error('فشل جلب البيانات');
-        return res.json();
-      })
-      .then((data) => {
-        if (data.success) {
-          setStats(data.stats);
-        } else {
+    const loadStats = () => {
+      fetch(`/api/statistics?_t=${Date.now()}`, { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('فشل جلب البيانات');
+          return res.json();
+        })
+        .then((data) => {
+          if (data.success) {
+            setStats(data.stats);
+            setHasError(false);
+          } else {
+            setHasError(true);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
           setHasError(true);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        setHasError(true);
-      })
-      .finally(() => setLoading(false));
+        })
+        .finally(() => setLoading(false));
+    };
+
+    loadStats();
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) loadStats();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
 
   const formatNumber = (val: number | null | undefined) => {

@@ -168,7 +168,7 @@ export default function AdminStudentsPage() {
                     <td className="py-3.5 px-4 font-bold text-forest-800">
                       <div>{s.full_name}</div>
                       <div className="text-[10px] text-charcoal-400 font-normal">
-                        {s.is_child ? 'طفلة' : 'كبيرة'} • {s.nationality}
+                        نوع الحلقة: {s.is_child ? 'أطفال' : 'كبار'} • {s.nationality}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-charcoal-700" dir="ltr">
