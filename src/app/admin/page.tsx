@@ -96,8 +96,8 @@ export default function AdminOverviewPage() {
                 {(stats?.total_students ?? 0).toLocaleString('ar-SA')}
               </div>
               <div className="flex items-center justify-between text-[11px] text-charcoal-500 pt-2 border-t border-forest-50">
-                <span>الكبار: {stats?.adult_students ?? 0}</span>
-                <span>الأطفال: {stats?.child_students ?? 0}</span>
+                <span>الطالبات (النساء): {stats?.adult_students ?? 0}</span>
+                <span>الطالبات الصغيرات: {stats?.child_students ?? 0}</span>
               </div>
             </div>
 

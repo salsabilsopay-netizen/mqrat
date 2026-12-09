@@ -31,7 +31,7 @@ export interface StudentApplication {
   full_name: string;
   phone: string;
   email?: string;
-  id_type: 'مواطنة' | 'مقيمة' | 'زائرة';
+  id_type: 'مواطنة' | 'مقيمة' | 'زائرة' | 'خارج المملكة';
   id_number: string;
   nationality: string;
   gender: 'أنثى';

@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Users, UserCheck, Baby, GraduationCap, ShieldCheck, Globe, ArrowLeft } from 'lucide-react';
+import { Users, UserCheck, Baby, GraduationCap, ShieldCheck } from 'lucide-react';
 import { StatisticsData } from '@/types';
 import { Reveal, GoldLineDraw, CountUpNumber } from '@/components/motion/MotionPrimitives';
+import CountriesMapCard from '@/components/statistics/CountriesMapCard';
 
 export default function StatisticsSection() {
   const [stats, setStats] = useState<StatisticsData | null>(null);
@@ -12,23 +12,33 @@ export default function StatisticsSection() {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/statistics', { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error('فشل جلب البيانات');
-        return res.json();
-      })
-      .then((data) => {
-        if (data.success) {
-          setStats(data.stats);
-        } else {
+    const loadStats = () => {
+      fetch(`/api/statistics?_t=${Date.now()}`, { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('فشل جلب البيانات');
+          return res.json();
+        })
+        .then((data) => {
+          if (data.success) {
+            setStats(data.stats);
+            setHasError(false);
+          } else {
+            setHasError(true);
+          }
+        })
+        .catch((err) => {
+          console.error('Error fetching statistics:', err);
           setHasError(true);
-        }
-      })
-      .catch((err) => {
-        console.error('Error fetching statistics:', err);
-        setHasError(true);
-      })
-      .finally(() => setLoading(false));
+        })
+        .finally(() => setLoading(false));
+    };
+
+    loadStats();
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) loadStats();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
   }, []);
 
   const statCards = [
@@ -39,14 +49,14 @@ export default function StatisticsSection() {
       icon: Users,
     },
     {
-      label: 'إجمالي الطالبات الكبار',
-      subtext: 'حلقات النساء والبالغات',
+      label: 'إجمالي الطالبات (النساء)',
+      subtext: 'حلقات الطالبات (النساء)',
       value: stats?.adult_students ?? 0,
       icon: UserCheck,
     },
     {
-      label: 'إجمالي عدد الأطفال',
-      subtext: 'حلقات البراعم والناشئة',
+      label: 'إجمالي الطالبات الصغيرات',
+      subtext: 'حلقات الطالبات الصغيرات',
       value: stats?.child_students ?? 0,
       icon: Baby,
     },
@@ -63,11 +73,6 @@ export default function StatisticsSection() {
       icon: ShieldCheck,
     },
   ];
-
-  const formatNumber = (val: number | null | undefined) => {
-    if (val === null || val === undefined || isNaN(val) || val === 0) return '0';
-    return val.toLocaleString();
-  };
 
   return (
     <section id="statistics" className="scroll-mt-24 py-14 lg:py-20 bg-ivory-100 border-y border-forest-100/70 relative overflow-hidden">
@@ -127,63 +132,14 @@ export default function StatisticsSection() {
           })}
         </div>
 
-        {/* Country Statistics Block */}
+        {/* Country Statistics Side List & World Map */}
         <Reveal delay={180}>
-          <div className="bg-white rounded-2xl border border-forest-100 p-5 sm:p-7 shadow-card">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-forest-100">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-forest-800 flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-gold-600" />
-                  <span>إحصائيات التسجيل حسب الدول</span>
-                </h3>
-                <p className="text-xs text-charcoal-500 mt-0.5">
-                  توزيع الطالبات بحسب بلد الإقامة في نموذج التسجيل
-                </p>
-              </div>
-
-              <Link
-                href="/statistics"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-600 hover:text-forest-700 group w-fit"
-              >
-                <span>عرض التقرير الإحصائي الكامل</span>
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-1" />
-              </Link>
-            </div>
-
-            {/* Countries Content or Refined Zero State */}
-            <div className="pt-5">
-              {loading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="h-10 bg-forest-50/70 rounded-xl animate-pulse" />
-                  ))}
-                </div>
-              ) : stats?.countries && stats.countries.length > 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                  {stats.countries.slice(0, 6).map((c, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl bg-ivory-50 border border-forest-100/70 hover:border-gold-300 hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-between"
-                    >
-                      <span className="text-xs font-semibold text-charcoal-800 truncate">
-                        {c.country}
-                      </span>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-forest-600 text-white font-sans">
-                        {formatNumber(c.count)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-6 px-4 text-center text-xs text-charcoal-600 bg-ivory-50 rounded-xl border border-forest-100 flex flex-col items-center justify-center">
-                  <span className="font-semibold text-forest-800 mb-1">لا توجد سجلات تسجيل معتمدة حالياً</span>
-                  <span className="text-charcoal-500 text-[11px]">
-                    يتم تحديث قائمة الدول واحتساب نسب التسجيل بصورة تلقائية فور اعتماد تسجيلات الطالبات الجديدة في قاعدة البيانات.
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
+          <CountriesMapCard
+            countries={stats?.countries || []}
+            loading={loading}
+            totalStudents={stats?.total_students ?? 0}
+            showFullReportLink
+          />
         </Reveal>
 
       </div>

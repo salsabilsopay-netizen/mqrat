@@ -145,7 +145,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (circle_category !== undefined && circle_category !== '' && !['أطفال', 'كبار'].includes(circle_category)) {
+    if (
+      circle_category !== undefined &&
+      circle_category !== '' &&
+      !['الطالبات (النساء)', 'الطالبات الصغيرات', 'أطفال', 'كبار'].includes(circle_category)
+    ) {
       return NextResponse.json({ success: false, error: 'نوع الحلقة غير صالح' }, { status: 400 });
     }
 
@@ -160,7 +164,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!['مواطنة', 'مقيمة', 'زائرة'].includes(id_type)) {
+    if (!['مواطنة', 'مقيمة', 'زائرة', 'خارج المملكة'].includes(id_type)) {
       return NextResponse.json({ success: false, error: 'نوع الهوية غير صالح' }, { status: 400 });
     }
 
@@ -173,9 +177,9 @@ export async function POST(request: NextRequest) {
 
     const rawBirthDate = String(birth_date).trim();
     const isChildExplicit =
-      circle_category === 'أطفال'
+      circle_category === 'الطالبات الصغيرات' || circle_category === 'أطفال'
         ? true
-        : circle_category === 'كبار'
+        : circle_category === 'الطالبات (النساء)' || circle_category === 'كبار'
         ? false
         : null;
     const normalizedBirthDate = normalizeBirthDate(rawBirthDate, isChildExplicit === true);

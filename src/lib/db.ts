@@ -319,7 +319,7 @@ export function createStudentApplication(data: {
   full_name: string;
   phone: string;
   email?: string;
-  id_type: 'مواطنة' | 'مقيمة' | 'زائرة';
+  id_type: 'مواطنة' | 'مقيمة' | 'زائرة' | 'خارج المملكة';
   id_number: string;
   nationality: string;
   residence_country: string;
@@ -327,7 +327,6 @@ export function createStudentApplication(data: {
   birth_date: string;
   is_child: boolean;
   commitment_accepted: boolean;
-  notes?: string;
 }): { success: boolean; id: string; whatsapp_url?: string } {
   const db = getDb();
   const id = generateSafeId('stu');
@@ -344,8 +343,8 @@ export function createStudentApplication(data: {
       INSERT INTO student_applications (
         id, session_id, full_name, phone, email, id_type, id_number,
         nationality, gender, residence_country, residence_city,
-        birth_date, is_child, commitment_accepted, notes, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'أنثى', ?, ?, ?, ?, ?, ?, 'approved', ?)
+        birth_date, is_child, commitment_accepted, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'أنثى', ?, ?, ?, ?, ?, 'approved', ?)
     `).run(
       id,
       GENERAL_SESSION_ID,
@@ -360,7 +359,6 @@ export function createStudentApplication(data: {
       data.birth_date,
       data.is_child ? 1 : 0,
       data.commitment_accepted ? 1 : 0,
-      data.notes || null,
       now
     );
 

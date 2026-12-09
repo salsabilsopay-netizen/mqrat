@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, UserCheck, Baby, GraduationCap, ShieldCheck, Globe, ArrowLeft, BarChart3, Info } from 'lucide-react';
+import { Users, UserCheck, Baby, GraduationCap, ShieldCheck, BarChart3, Info } from 'lucide-react';
 import { StatisticsData } from '@/types';
 import { Reveal, GoldLineDraw, CountUpNumber } from '@/components/motion/MotionPrimitives';
+import CountriesMapCard from '@/components/statistics/CountriesMapCard';
 
 export default function StatisticsPage() {
   const [stats, setStats] = useState<StatisticsData | null>(null);
@@ -12,29 +13,34 @@ export default function StatisticsPage() {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/statistics', { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error('فشل جلب البيانات');
-        return res.json();
-      })
-      .then((data) => {
-        if (data.success) {
-          setStats(data.stats);
-        } else {
+    const loadStats = () => {
+      fetch(`/api/statistics?_t=${Date.now()}`, { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('فشل جلب البيانات');
+          return res.json();
+        })
+        .then((data) => {
+          if (data.success) {
+            setStats(data.stats);
+            setHasError(false);
+          } else {
+            setHasError(true);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
           setHasError(true);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        setHasError(true);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+        })
+        .finally(() => setLoading(false));
+    };
 
-  const formatNumber = (val: number | null | undefined) => {
-    if (val === null || val === undefined || isNaN(val) || val === 0) return '0';
-    return val.toLocaleString();
-  };
+    loadStats();
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) loadStats();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
   const total = stats?.total_students || 0;
 
@@ -102,8 +108,8 @@ export default function StatisticsPage() {
                   <CountUpNumber value={stats?.adult_students ?? 0} />
                 )}
               </div>
-              <div className="text-sm font-bold text-charcoal-800 mb-1">إجمالي الطالبات الكبار</div>
-              <div className="text-xs text-charcoal-500">حلقات البالغات</div>
+              <div className="text-sm font-bold text-charcoal-800 mb-1">إجمالي الطالبات (النساء)</div>
+              <div className="text-xs text-charcoal-500">حلقات الطالبات (النساء)</div>
             </div>
           </Reveal>
 
@@ -121,8 +127,8 @@ export default function StatisticsPage() {
                   <CountUpNumber value={stats?.child_students ?? 0} />
                 )}
               </div>
-              <div className="text-sm font-bold text-charcoal-800 mb-1">إجمالي الأطفال</div>
-              <div className="text-xs text-charcoal-500">حلقات البراعم والناشئة</div>
+              <div className="text-sm font-bold text-charcoal-800 mb-1">إجمالي الطالبات الصغيرات</div>
+              <div className="text-xs text-charcoal-500">حلقات الطالبات الصغيرات</div>
             </div>
           </Reveal>
 
@@ -166,95 +172,13 @@ export default function StatisticsPage() {
 
         </div>
 
-        {/* Country Breakdown & Map Visual */}
-        <Reveal delay={120}>
-          <div className="bg-white rounded-3xl border border-forest-100 p-8 sm:p-10 shadow-card mb-12">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-forest-100 mb-8">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-forest-800 flex items-center gap-2.5">
-                  <Globe className="w-6 h-6 text-gold-600" />
-                  <span>إحصائيات التسجيل حسب الدول</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-charcoal-500 mt-1">
-                  تُحدث هذه القائمة آلياً بناءً على الدولة المحددة في طلبات التسجيل المعتمدة
-                </p>
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="py-16 text-center text-charcoal-500 text-sm">
-                جارٍ معالجة إحصائيات الدول...
-              </div>
-            ) : stats?.countries && stats.countries.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                
-                {/* Detailed Progress Bars */}
-                <div className="lg:col-span-7 space-y-4">
-                  {stats.countries.map((c, idx) => {
-                    const percentage = total > 0 ? Math.round((c.count / total) * 100) : 0;
-                    return (
-                      <div key={idx} className="p-4 rounded-xl bg-ivory-50 border border-forest-100/70 hover:border-gold-300 transition-colors duration-200">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-bold text-forest-800">{c.country}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-charcoal-700 font-sans">
-                              {formatNumber(c.count)} طالبة
-                            </span>
-                            <span className="text-[11px] font-semibold text-gold-700 bg-gold-100 px-2 py-0.5 rounded-full font-sans">
-                              {percentage}%
-                            </span>
-                          </div>
-                        </div>
-                        <div className="w-full bg-forest-100 rounded-full h-2 overflow-hidden">
-                          <div
-                            className="bg-forest-600 h-2 rounded-full transition-all duration-700 ease-out"
-                            style={{ width: `${Math.max(4, percentage)}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Summary Card */}
-                <div className="lg:col-span-5 bg-forest-900 text-white p-7 rounded-2xl shadow-elevated">
-                  <h3 className="text-lg font-bold text-gold-300 mb-3 flex items-center gap-2">
-                    <Globe className="w-5 h-5" />
-                    <span>توسع وانتشار عالمي</span>
-                  </h3>
-                  <p className="text-xs sm:text-sm text-ivory-200 leading-relaxed mb-6">
-                    بفضل الله وتوفيقه، استطاعت مقرأة الهدى الإلكترونية توفير حلقات قرآنية منتظمة بإشراف نخبوي في مختلف البلدان.
-                  </p>
-
-                  <div className="p-4 rounded-xl bg-forest-800/80 border border-gold-500/20 text-xs text-ivory-200 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span>عدد الدول النشطة:</span>
-                      <strong className="text-white font-sans">{formatNumber(stats.countries.length)}</strong>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span>التحديث:</span>
-                      <span className="text-gold-300">مباشر وفوري مع كل تسجيل</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-6">
-                    <Link
-                      href="/schedule"
-                      className="btn-cinematic flex items-center justify-center gap-2 w-full py-3 bg-gold-600 hover:bg-gold-700 text-forest-950 font-bold text-xs rounded-xl shadow group"
-                    >
-                      <span>انضمي إلى طالبات المقرأة اليوم</span>
-                      <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-1" />
-                    </Link>
-                  </div>
-                </div>
-
-              </div>
-            ) : (
-              <div className="py-12 text-center text-charcoal-500 text-sm bg-ivory-50 rounded-2xl border border-dashed border-forest-200">
-                لا توجد بيانات تسجيل مؤكدة حالياً، وسيتم تحديث إحصائيات الدول تلقائياً بمجرد اعتماد التسجيلات الجديدة.
-              </div>
-            )}
-          </div>
+        {/* Country Breakdown & Interactive World Map Visual */}
+        <Reveal delay={120} className="mb-12">
+          <CountriesMapCard
+            countries={stats?.countries || []}
+            loading={loading}
+            totalStudents={total}
+          />
         </Reveal>
 
         {/* Institutional Integrity Notice */}

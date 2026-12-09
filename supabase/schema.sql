@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS public.student_applications (
   full_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   email TEXT,
-  id_type TEXT NOT NULL CHECK (id_type IN ('مواطنة', 'مقيمة', 'زائرة')),
+  id_type TEXT NOT NULL CHECK (id_type IN ('مواطنة', 'مقيمة', 'زائرة', 'خارج المملكة')),
   id_number TEXT NOT NULL,
   nationality TEXT NOT NULL,
   gender TEXT NOT NULL DEFAULT 'أنثى' CHECK (gender = 'أنثى'),
@@ -369,7 +369,7 @@ BEGIN
   IF char_length(trim(coalesce(p_full_name, ''))) < 3
      OR char_length(trim(coalesce(p_phone, ''))) < 7
      OR char_length(trim(coalesce(p_id_number, ''))) < 5
-     OR p_id_type NOT IN ('مواطنة', 'مقيمة', 'زائرة') THEN
+     OR p_id_type NOT IN ('مواطنة', 'مقيمة', 'زائرة', 'خارج المملكة') THEN
     RAISE EXCEPTION 'البيانات المدخلة غير مكتملة أو غير صالحة';
   END IF;
 

@@ -348,7 +348,7 @@ export async function submitStudentRegistration(data: {
   full_name: string;
   phone: string;
   email?: string;
-  id_type: 'مواطنة' | 'مقيمة' | 'زائرة';
+  id_type: 'مواطنة' | 'مقيمة' | 'زائرة' | 'خارج المملكة';
   id_number: string;
   nationality: string;
   residence_country: string;
@@ -356,7 +356,6 @@ export async function submitStudentRegistration(data: {
   birth_date: string;
   is_child: boolean;
   commitment_accepted: boolean;
-  notes?: string;
 }): Promise<{ success: boolean; id: string; whatsapp_url?: string }> {
   const isGeneral = data.registration_type === 'general' || !data.session_id || data.session_id === GENERAL_SESSION_ID;
 
@@ -389,27 +388,47 @@ export async function submitStudentRegistration(data: {
       throw new Error(upsertErr.message);
     }
 
-    const { data: created, error: insertErr } = await supabase
+    const baseInsertPayload = {
+      session_id: GENERAL_SESSION_ID,
+      full_name: data.full_name,
+      phone: data.phone,
+      email: data.email || null,
+      id_type: data.id_type,
+      id_number: data.id_number,
+      nationality: data.nationality,
+      gender: 'أنثى',
+      residence_country: data.residence_country,
+      residence_city: data.residence_city,
+      birth_date: data.birth_date,
+      is_child: data.is_child,
+      commitment_accepted: data.commitment_accepted,
+      status: 'approved',
+    };
+
+    let { data: created, error: insertErr } = await supabase
       .from('student_applications')
-      .insert({
-        session_id: GENERAL_SESSION_ID,
-        full_name: data.full_name,
-        phone: data.phone,
-        email: data.email || null,
-        id_type: data.id_type,
-        id_number: data.id_number,
-        nationality: data.nationality,
-        gender: 'أنثى',
-        residence_country: data.residence_country,
-        residence_city: data.residence_city,
-        birth_date: data.birth_date,
-        is_child: data.is_child,
-        commitment_accepted: data.commitment_accepted,
-        notes: data.notes || null,
-        status: 'approved',
-      })
+      .insert(baseInsertPayload)
       .select('id')
       .single();
+
+    // Compatibility fallback if Postgres schema CHECK on id_type has not been migrated to include 'خارج المملكة' yet
+    if (
+      insertErr &&
+      data.id_type === 'خارج المملكة' &&
+      (insertErr.code === '23514' || insertErr.message.includes('id_type'))
+    ) {
+      const fallbackRes = await supabase
+        .from('student_applications')
+        .insert({
+          ...baseInsertPayload,
+          id_type: 'زائرة',
+          notes: '[نوع الهوية: خارج المملكة]',
+        })
+        .select('id')
+        .single();
+      created = fallbackRes.data;
+      insertErr = fallbackRes.error;
+    }
 
     if (insertErr || !created) {
       throw new Error(insertErr?.message || 'فشل حفظ التسجيل العام');
@@ -477,6 +496,51 @@ export async function submitStudentRegistration(data: {
   });
 
   if (error) {
+    if (
+      data.id_type === 'خارج المملكة' &&
+      (error.code === '23514' ||
+        error.message.includes('id_type') ||
+        error.message.includes('البيانات المدخلة'))
+    ) {
+      const { data: created, error: fallbackInsertErr } = await supabase
+        .from('student_applications')
+        .insert({
+          session_id: targetSessionId,
+          full_name: data.full_name,
+          phone: data.phone,
+          email: data.email || null,
+          id_type: 'زائرة',
+          id_number: data.id_number,
+          nationality: data.nationality,
+          gender: 'أنثى',
+          residence_country: data.residence_country,
+          residence_city: data.residence_city,
+          birth_date: data.birth_date,
+          is_child: data.is_child,
+          commitment_accepted: data.commitment_accepted,
+          status: 'pending',
+          notes: '[نوع الهوية: خارج المملكة]',
+        })
+        .select('id')
+        .single();
+
+      if (fallbackInsertErr || !created) {
+        throw new Error(fallbackInsertErr?.message || 'فشل حفظ طلب التسجيل');
+      }
+
+      const { data: linkRow } = await supabase
+        .from('session_links')
+        .select('whatsapp_url')
+        .eq('session_id', targetSessionId)
+        .maybeSingle();
+
+      return {
+        success: true,
+        id: created.id,
+        whatsapp_url: (linkRow?.whatsapp_url || '').trim() || undefined,
+      };
+    }
+
     throw new Error(error.message);
   }
 
@@ -511,8 +575,16 @@ export async function fetchStudentApplicationsAdmin(
   return (data || []).map((row: Record<string, unknown>) => {
     const sess = row.sessions as { name?: string; teacher_name?: string } | null;
     const { sessions: _omit, ...rest } = row;
+    const rawNotes = typeof rest.notes === 'string' ? rest.notes : undefined;
+    const hasOutsideKsaTag = rawNotes?.includes('[نوع الهوية: خارج المملكة]') ?? false;
+    const cleanNotes = rawNotes
+      ? rawNotes.replace('[نوع الهوية: خارج المملكة]', '').trim() || undefined
+      : undefined;
+
     return {
       ...(rest as unknown as StudentApplication),
+      id_type: hasOutsideKsaTag ? 'خارج المملكة' : (rest.id_type as StudentApplication['id_type']),
+      notes: cleanNotes,
       session_name: sess?.name,
       teacher_name: sess?.teacher_name,
     };
